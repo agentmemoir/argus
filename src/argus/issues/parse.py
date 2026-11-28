@@ -32,16 +32,19 @@ def mapping(value: Any, operation: str) -> dict[str, Any]:
     return cast("dict[str, Any]", value)
 
 
-def same_author(viewed: object, searched: object) -> bool:
-    """Whether two reads name one author.
+def canonical_login(login: str) -> str:
+    """Spell a GitHub App login as `NAME[bot]`, the form `gh search issues` uses.
 
-    `gh issue view` spells a GitHub App `app/NAME`; `gh search issues` spells it
-    `NAME[bot]`. Only that prefix is rewritten, so a person never matches an App.
+    `gh issue view` spells the same App `app/NAME`. Only that exact prefix is
+    rewritten, so a person never becomes an App.
     """
+    return f"{login[4:]}[bot]" if login.startswith("app/") else login
+
+
+def same_author(viewed: object, searched: object) -> bool:
+    """Whether two reads name one author."""
 
     def spelled(login: object) -> object:
-        if isinstance(login, str) and login.startswith("app/"):
-            return f"{login[4:]}[bot]"
-        return login
+        return canonical_login(login) if isinstance(login, str) else login
 
     return spelled(viewed) == spelled(searched)
