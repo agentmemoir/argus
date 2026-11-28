@@ -151,13 +151,19 @@ _drive() {
   if [ "${READY_MARKED:-0}" = 1 ]; then
     return 0
   fi
+  # No live phase: clear per-session state a hard kill may have left behind. This
+  # runs before the waiting return. A marker a failed run left behind makes the
+  # ready sweep skip that run's pull request, so a waiting return that came first
+  # would keep the marker, and the green draft, for ever.
+  if [ -f "$CURRENT" ]; then
+    log "cleared the run marker of $(tr -d '\n' <"$CURRENT"): its window is gone"
+  fi
+  rm -f "$CURRENT" "$STALL"
   if [ "${WORK_SOURCE:-phases}" = issues ] && [ -n "${WAITING_PR:-}" ]; then
     log "waiting: PR #$WAITING_PR $WAITING_STATE; no new work this tick"
     return 0
   fi
 
-  # No live phase: clear per-session state a hard kill may have left behind.
-  rm -f "$CURRENT" "$STALL"
   prune
   # Keep the display truthful between phases. A halted line says so here too, so
   # the reason is visible even if the titlebar is not rendered.
