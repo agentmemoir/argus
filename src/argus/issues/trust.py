@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from argus import conventions
 from argus.issues.client import TOKEN_RE, IssueClient
+from argus.issues.parse import canonical_login
 from argus.issues.transport import IssuesUnavailable
 
 ASSOCIATIONS = frozenset(
@@ -69,12 +70,14 @@ class Trust:
                 else:
                     self.unresolved.append("@" + team)
         self.authors = {x.lower() for x in self.authors}
-        self.apps = {x.lower() for x in self.apps}
+        self.apps = {canonical_login(x).lower() for x in self.apps}
         comment = conventions.setting("issues.comment-trust", {})
         self.comment_authors = {
             x.lower() for x in comment.get("authors", self.authors | self.owners)
         }
-        self.comment_apps = {x.lower() for x in comment.get("apps", self.apps)}
+        self.comment_apps = {
+            canonical_login(x).lower() for x in comment.get("apps", self.apps)
+        }
         self.comment_associations = set(comment.get("associations", self.associations))
 
     def allows(self, item: dict[str, Any], *, comment: bool = False) -> bool:
@@ -87,12 +90,11 @@ class Trust:
         login = author.get("login")
         if not isinstance(login, str) or not TOKEN_RE.fullmatch(login):
             return False
-        login = login.lower()
         apps = self.comment_apps if comment else self.apps
         associations = self.comment_associations if comment else self.associations
         authors = self.comment_authors if comment else self.authors | self.owners
         # A bot is trusted only through the apps allowlist: a trusted
         # association admits a person, not a bot.
         if author.get("is_bot") is True or author.get("type") == "Bot":
-            return login in apps
-        return association in associations or login in authors
+            return canonical_login(login).lower() in apps
+        return association in associations or login.lower() in authors
