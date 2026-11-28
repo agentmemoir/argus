@@ -6,7 +6,7 @@ ISSUE_FAULTS = (
     {
         "name": "issue-trust-disabled",
         "file": "src/argus/issues/trust.py",
-        "find": "        return association in associations or login in authors",
+        "find": "        return association in associations or login.lower() in authors",
         "replace": "        return True  # FAULT: admit every author",
         "breaks": "an untrusted reporter becomes eligible",
         "check": "issues",
