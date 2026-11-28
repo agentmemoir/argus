@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from argus import conventions
-from argus.issues.parse import issue_number, mapping, objects
+from argus.issues.parse import issue_number, mapping, objects, same_author
 from argus.issues.transport import IssuesUnavailable, run
 
 REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
@@ -190,7 +190,7 @@ class IssueClient:
             merged["authorAssociation"] = metadata["authorAssociation"]
             merged["commentsCount"] = metadata["commentsCount"]
             # A changed author must never inherit the previous author's trust.
-            if author.get("login") != metadata["author"].get("login"):
+            if not same_author(author.get("login"), metadata["author"].get("login")):
                 raise IssuesUnavailable("changed_author", "issue snapshot")
         return merged
 

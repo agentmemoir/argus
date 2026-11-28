@@ -30,3 +30,18 @@ def mapping(value: Any, operation: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise IssuesUnavailable("invalid_response", operation)
     return cast("dict[str, Any]", value)
+
+
+def same_author(viewed: object, searched: object) -> bool:
+    """Whether two reads name one author.
+
+    `gh issue view` spells a GitHub App `app/NAME`; `gh search issues` spells it
+    `NAME[bot]`. Only that prefix is rewritten, so a person never matches an App.
+    """
+
+    def spelled(login: object) -> object:
+        if isinstance(login, str) and login.startswith("app/"):
+            return f"{login[4:]}[bot]"
+        return login
+
+    return spelled(viewed) == spelled(searched)
