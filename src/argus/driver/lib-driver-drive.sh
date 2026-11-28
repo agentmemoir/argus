@@ -159,12 +159,13 @@ _drive() {
     log "cleared the run marker of $(tr -d '\n' <"$CURRENT"): its window is gone"
   fi
   rm -f "$CURRENT" "$STALL"
+  # A tick that waits for a pull request still frees the disk.
+  prune
   if [ "${WORK_SOURCE:-phases}" = issues ] && [ -n "${WAITING_PR:-}" ]; then
     log "waiting: PR #$WAITING_PR $WAITING_STATE; no new work this tick"
     return 0
   fi
 
-  prune
   # Keep the display truthful between phases. A halted line says so here too, so
   # the reason is visible even if the titlebar is not rendered.
   if [ -f "$HALT" ]; then
