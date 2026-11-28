@@ -340,10 +340,23 @@ phase_activity_mtime() {
   done | sort -rn | head -1 | { read -r top || top=''; printf '%s' "${top:-0}"; }
 }
 
+# Remove what a finished run left behind. Session logs, and, through reclaim.py,
+# the console captures of finished runs and the stage temp entries, all older
+# than LOG_KEEP_DAYS. The run of a held claim keeps its captures; when that run
+# cannot be named, no run loses a capture this tick.
 prune() {
   [ "$DRY_RUN" = 1 ] && return 0
   find "$RUN_DIR" -maxdepth 1 -name 'session-*.log' -mtime "+$LOG_KEEP_DAYS" \
     -delete 2>/dev/null || true
+  local held=() claimed line
+  if [ -s "$CLAIM" ]; then
+    claimed="$(claim_read_fields "$CLAIM" && run_dir_of "$CLAIM_NUMBER" "")" || claimed=""
+    if [ -n "$claimed" ]; then held=(--keep-run "$claimed"); else held=(--hold-runs); fi
+  fi
+  line="$("$PYTHON" "$ARGUS/reclaim.py" --runs "$WF" --stage-tmp "$RUN_DIR/stage-tmp" \
+    --days "$LOG_KEEP_DAYS" "${held[@]+"${held[@]}"}" 2>/dev/null)" \
+    || line="reclaim: the pass failed; nothing was confirmed freed"
+  log "$line"
 }
 
 heartbeat() {
