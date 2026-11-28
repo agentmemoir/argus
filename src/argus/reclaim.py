@@ -21,6 +21,9 @@ path comes from listing one of them, and a folder on another device is left
 alone. A run folder named by `--keep-run`, a run folder when `--hold-runs` is
 set, a folder whose name starts with a dot, and an archive (`<name>.prev-<N>`)
 are never touched. The stage temp folder itself is never removed.
+
+`--days` must be an integer of 1 or more. A missing, non-integer, or smaller
+value removes nothing and prints one line that says why.
 """
 
 from __future__ import annotations
@@ -38,6 +41,9 @@ from typing import cast
 CAPTURE_SUFFIX = ".tui.log"
 FINISHED_STATES = frozenset({"completed", "failed"})
 _DAY_SECONDS = 86400
+BAD_DAYS_LINE = (
+    "reclaim: nothing removed; keep-logs-days must be an integer of 1 or more"
+)
 
 
 @dataclass
@@ -197,6 +203,15 @@ def reclaim(
     return tally
 
 
+def _days(text: str) -> int | None:
+    """Parse `--days`; return None unless it is an integer of 1 or more."""
+    try:
+        days = int(text)
+    except ValueError:
+        return None
+    return days if days >= 1 else None
+
+
 def _folder(text: str) -> Path:
     """Parse a folder argument; an empty one would mean the current folder."""
     if not text:
@@ -209,14 +224,18 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Reclaim old run debris.")
     parser.add_argument("--runs", type=_folder, required=True)
     parser.add_argument("--stage-tmp", type=_folder, required=True)
-    parser.add_argument("--days", type=int, required=True)
+    parser.add_argument("--days", default="")
     parser.add_argument("--keep-run", type=_folder, action="append", default=[])
     parser.add_argument("--hold-runs", action="store_true")
     args = parser.parse_args(argv)
+    days = _days(args.days)
+    if days is None:
+        print(BAD_DAYS_LINE)
+        return 0
     tally = reclaim(
         args.runs,
         args.stage_tmp,
-        args.days,
+        days,
         keep=tuple(args.keep_run),
         hold_runs=args.hold_runs,
     )

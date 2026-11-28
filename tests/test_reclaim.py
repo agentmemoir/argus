@@ -9,6 +9,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from argus.reclaim import Tally, reclaim
 
 SCRIPT = Path(__file__).resolve().parents[1] / "src/argus/reclaim.py"
@@ -109,7 +111,7 @@ def test_old_stage_temp_entries_go_and_the_folder_stays(tmp_path: Path) -> None:
     locked = stage / "tmp.locked"
     _file(locked / "root/nested/f", 13, OLD)
     (locked / "root/nested").chmod(0o000)
-    (locked / "root").chmod(0o500)
+    (locked / "root").chmod(0o400)
     os.utime(locked, (OLD, OLD))
     fresh = _file(stage / "fresh/f", 3, NEW)
 
@@ -177,6 +179,36 @@ def test_the_script_prints_one_line_with_freed_and_skipped(tmp_path: Path) -> No
         timeout=60,
     )
     assert result.stdout == "reclaim: freed 9 bytes in 1 entries; skipped 1; failed 0\n"
+
+
+@pytest.mark.parametrize("days", ["0", "-3", "", "abc", "1.5"])
+def test_a_days_value_below_one_removes_nothing(tmp_path: Path, days: str) -> None:
+    runs = tmp_path / "runs"
+    capture = _file(_run(runs, "issue-1", "completed") / "a.tui.log", 9, OLD)
+    stale = _file(runs / ".drv/stage-tmp/old", 9, OLD)
+    fresh = _file(runs / ".drv/stage-tmp/new", 9, NEW)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--runs",
+            str(runs),
+            "--stage-tmp",
+            str(runs / ".drv/stage-tmp"),
+            "--days",
+            days,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    assert result.stdout == (
+        "reclaim: nothing removed; keep-logs-days must be an integer of 1 or more\n"
+    )
+    assert capture.exists()
+    assert stale.exists()
+    assert fresh.exists()
 
 
 def test_an_empty_folder_argument_is_refused() -> None:

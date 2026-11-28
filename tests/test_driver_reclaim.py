@@ -69,6 +69,18 @@ def test_prune_keeps_every_run_when_the_claimed_run_is_unknown(tmp_path: Path) -
     ]
 
 
+def test_a_non_positive_keep_days_deletes_nothing(tmp_path: Path) -> None:
+    capture = _old(_run(tmp_path, 1, "completed") / "a.tui.log")
+    stage = _old(tmp_path / "runs/.drv/stage-tmp/tmp.old/f")
+    shell(tmp_path, SETUP + "LOG_KEEP_DAYS=0\nprune\n")
+
+    assert capture.exists()
+    assert stage.exists()
+    assert _events(tmp_path) == [
+        "reclaim: nothing removed; keep-logs-days must be an integer of 1 or more"
+    ]
+
+
 def test_a_dry_run_deletes_nothing(tmp_path: Path) -> None:
     capture = _old(_run(tmp_path, 1, "completed") / "a.tui.log")
     shell(tmp_path, SETUP + "DRY_RUN=1\nprune\n")
