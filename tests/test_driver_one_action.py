@@ -27,7 +27,14 @@ python_transport() {
   case "$1" in
     */gitsync/main.py)
       case "$*" in
-        *"--mode ready"*) printf '%s' "$READY_JSON"; return 0 ;;
+        *"--mode ready"*)
+          # The real sweep skips an issue whose number the marker names.
+          if [ "$(cat "$CURRENT" 2>/dev/null || true)" = 9 ]; then
+            printf '{"state":"IDLE","results":[]}'
+          else
+            printf '%s' "$READY_JSON"
+          fi
+          return 0 ;;
       esac
       orig_python_transport "$@" ;;
     */gitsync/repair_cli.py) log "CLI"; printf '%s' "$DECISION"; return 0 ;;
@@ -86,3 +93,18 @@ def test_no_open_pull_request_starts_selection(tmp_path: Path) -> None:
     events = _events(tmp_path, _listing(NONE_OPEN) + "_drive\n")
     assert "CLI" not in events
     assert "SELECT" in events
+
+
+def test_a_stale_run_marker_does_not_hold_a_green_draft_pull_request(
+    tmp_path: Path,
+) -> None:
+    """A failed run left its marker and no window. Two ticks must ready the draft."""
+    events = _events(
+        tmp_path,
+        f"READY_JSON='{READY_SWEEP}'\nprintf '9\\n' >\"$CURRENT\"\n"
+        + _listing(OPEN_DRAFT)
+        + 'DECISION=\'{"action":"none","waiting":"in draft, checks pass"}\'\n'
+        + "_drive; _drive\n",
+    )
+    assert "ready: PR #9 marked ready; no new work this tick" in events
+    assert not (tmp_path / "current").exists()
