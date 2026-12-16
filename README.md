@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/assets/argus-banner.webp" alt="Argus: unattended phase driver for coding-agent pipelines" width="100%"></p>
+
 # Argus
 
 Argus is an unattended phase driver for developers who run coding-agent pipelines without a person at the keyboard. A tick selects one work item, reserves it on a shared Git board when one is configured, launches the pipeline in tmux, watches the run, and publishes the result.
