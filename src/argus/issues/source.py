@@ -8,6 +8,7 @@ from typing import Any
 
 from argus import conventions
 from argus.board.reservations import (
+    CoordinationError,
     CoordinationUnavailable,
     ReservationConflict,
     ReservationCooldown,
@@ -261,10 +262,10 @@ class IssuesSource(_Reports, WorkSource):
                 # Written only after the claim is ours, so a refused claim never
                 # changes the frozen snapshot of an earlier claim on this file.
                 write(path, text)
-            except OSError:
+                claims.save(self.repo, number, reservation, path)
+            except (OSError, IssuesUnavailable, CoordinationError):
                 self.store.release_group(claims.token(number, reservation))
                 raise
-            claims.save(self.repo, number, reservation, path)
             try:
                 self.client.add_label(number, self.claim_label)
             except IssuesUnavailable as exc:

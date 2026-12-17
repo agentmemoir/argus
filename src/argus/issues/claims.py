@@ -30,6 +30,7 @@ def held(record: dict[str, Any] | None) -> bool:
 
 
 def save(repo: Path, number: int, reservation: dict[str, Any], path: Path) -> None:
+    target: Path | None = None
     try:
         target = reservation_file(repo, number, kind="issue")
         save_reservation_file(target, reservation)
@@ -40,7 +41,10 @@ def save(repo: Path, number: int, reservation: dict[str, Any], path: Path) -> No
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
         write(target.with_name("task-snapshot.json"), json.dumps(manifest))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, IssuesUnavailable) as exc:
+        # A token never outlives its snapshot: a failed manifest takes it along.
+        if target is not None:
+            target.unlink(missing_ok=True)
         raise CoordinationError("could not persist issue reservation token") from exc
 
 
