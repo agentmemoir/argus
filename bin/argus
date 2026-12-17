@@ -7,6 +7,12 @@ import os
 import sys
 from pathlib import Path
 
+# The driver runs the python3 on PATH. An older one stops here with one named line,
+# before any Argus module is read, instead of a traceback from a newer annotation.
+if sys.version_info < (3, 11):
+    version = ".".join(str(part) for part in sys.version_info[:3])
+    sys.exit(f"argus: needs Python 3.11 or newer; this python3 is {version} ({sys.executable})")
+
 args = sys.argv[1:]
 driver = Path(__file__).resolve().parents[1] / "src/argus/driver/phase-driver.sh"
 # The readiness report names this entry point in the crontab line it suggests.

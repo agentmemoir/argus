@@ -76,6 +76,11 @@
 #     renew   the resume's renewal answers "renewed"
 #     reserve the resume's fresh reservation answers "granted"
 #     fail    the board refuses every fence call
+# The driver needs bash 4.4 or newer (see lib-driver-bash.sh). This runs before any
+# other line, so bash 3.2 stops here with a named refusal.
+. "$(dirname "$0")/lib-driver-bash.sh"
+require_bash_4_4 "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" || exit 1
+
 set -euo pipefail
 
 # Parse the mode flags before reading the configuration file. The four layout

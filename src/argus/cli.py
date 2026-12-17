@@ -9,6 +9,7 @@ helper would move that anchor out of the file it is aimed at.
 """
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -17,6 +18,9 @@ def main(argv: list[str] | None = None) -> None:
     """Replace this process with the shell driver, keeping args and status."""
     args = list(sys.argv[1:] if argv is None else argv)
     driver = Path(__file__).resolve().parent / "driver" / "phase-driver.sh"
+    # The readiness report names this command in the crontab line it suggests.
+    entry = shutil.which(sys.argv[0]) or sys.argv[0]
+    os.environ.setdefault("ARGUS_ENTRY", str(Path(entry).resolve()))
     os.execvp("bash", ["bash", str(driver), *args])
 
 
