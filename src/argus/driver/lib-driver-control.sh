@@ -59,7 +59,7 @@ stop() {
   # No redirection on this line, and that is load-bearing: on an `exec` command a
   # redirection applies to the shell and persists, so hiding a bad-fd message
   # here would send this shell's stderr to /dev/null for the rest of the run.
-  exec 9>&- || true
+  driver_lock_drop
 }
 
 # Give the current phase's group back without halting the line.
@@ -84,7 +84,7 @@ release() {
   # or clears local state.
   if ! claim_read_fields "$CLAIM"; then
     log "release: no readable claim fence; refusing to release (see $CLAIM)"
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   claim_number="$CLAIM_NUMBER"
@@ -92,13 +92,13 @@ release() {
   generation="$CLAIM_GEN"
   if [ -z "$claim_number" ] || [ -z "$reservation_id" ] || [ -z "$generation" ]; then
     log "release: the claim fence is incomplete; refusing to release (see $CLAIM)"
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   number="${number:-$claim_number}"
   if [ "$number" != "$claim_number" ]; then
     log "release: current phase $number does not match claim phase $claim_number; refusing to release"
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   # The board is the authority for who may push. A stale or foreign fence must
@@ -110,7 +110,7 @@ release() {
     # Drop the lock this function may have taken; see the note in stop(). A
     # refusal is a finished run for this process, and a shell that kept fd 9
     # here refused the operator's next driver command.
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   # Checkpoint and clean must read the fence this command just proved, including
@@ -118,7 +118,7 @@ release() {
   if [ "${work_kind:-phase}" = phase ] \
       && ! record_phase_reservation "$number" "$reservation_id" "$generation"; then
     log "release: could not save the proved phase fence; no checkpoint, no release"
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   # Written before the interrupt: the child's signal trap reads it and stops
@@ -136,7 +136,7 @@ release() {
   if tmux_phase_window_alive; then
     log "release: the phase window is still running after Ctrl-C${number:+ for ${work_kind:-phase} $number}; no checkpoint, no release"
     rm -f "$RELEASE"
-    exec 9>&- || true
+    driver_lock_drop
     return 1
   fi
   # Partial work first, so the next owner resumes instead of starting over. A
@@ -151,7 +151,7 @@ release() {
   if [ "${work_kind:-phase}" = issue ]; then
     # An issue's edits that cannot be saved halt the line; the claim is kept.
     if ! issue_stop_save "$number"; then
-      exec 9>&- || true
+      driver_lock_drop
       return 1
     fi
   else
@@ -191,7 +191,7 @@ release() {
   fi
   rm -f "$CURRENT" "$PIDFILE" "$RELEASE" "$GROUPFILE" "$GROUPBRANCH"
   # Drop the lock this function may have taken; see the note in stop().
-  exec 9>&- || true
+  driver_lock_drop
   return 0
 }
 
