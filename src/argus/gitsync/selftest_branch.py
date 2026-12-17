@@ -218,9 +218,11 @@ def _phase_branch_name_checks(base: Path) -> list[tuple[str, object, str]]:
     clash: dict[str, Any] = assert_phase_branch_unique(root, 100440, name)
     results.append(
         (
-            "a behaviour another phase also claims is reported and continued",
-            clash["ok"] and clash_name in str(clash.get("warning")),
-            f"warning={clash.get('warning')}",
+            "a behaviour another phase also claims is refused",
+            clash["ok"] is False
+            and clash.get("action") == "blocked"
+            and clash_name in str(clash.get("blockers")),
+            f"blockers={clash.get('blockers')}",
         )
     )
 
@@ -255,10 +257,10 @@ def _phase_branch_name_checks(base: Path) -> list[tuple[str, object, str]]:
     )
     results.append(
         (
-            "a behaviour another phase in the configured folder claims is reported",
-            same_name_only_in_derived["ok"]
-            and clash_name in str(same_name_only_in_derived.get("warning")),
-            f"warning={same_name_only_in_derived.get('warning')}",
+            "a behaviour another phase in the configured folder claims is refused",
+            same_name_only_in_derived["ok"] is False
+            and clash_name in str(same_name_only_in_derived.get("blockers")),
+            f"blockers={same_name_only_in_derived.get('blockers')}",
         )
     )
     relative: dict[str, Any] = assert_phase_branch_unique(
@@ -267,22 +269,21 @@ def _phase_branch_name_checks(base: Path) -> list[tuple[str, object, str]]:
     results.append(
         (
             "a relative configured folder resolves against the repository root",
-            relative["ok"] and clash_name in str(relative.get("warning")),
-            f"warning={relative.get('warning')}",
+            relative["ok"] is False and clash_name in str(relative.get("blockers")),
+            f"blockers={relative.get('blockers')}",
         )
     )
 
     # And the mode itself, not only the helper it calls. The helper taking a
     # folder is worth nothing if the mode drops it on the way, and the mode is
     # the thing the driver runs on every launch. The collision is reported in
-    # the mode's warnings, and the mode carries on to cut the branch.
+    # the mode's blockers, and the mode cuts no branch.
     reported: dict[str, Any] = mode_branch(named, 100440, name, "other-phases")
     results.append(
         (
-            "the branch mode scans the configured folder and reports the collision",
-            reported.get("mode") == "branch"
-            and clash_name in str(reported.get("warnings")),
-            f"ok={reported.get('ok')} warnings={reported.get('warnings')}",
+            "the branch mode scans the configured folder and refuses the collision",
+            reported.get("ok") is False and clash_name in str(reported.get("blockers")),
+            f"ok={reported.get('ok')} blockers={reported.get('blockers')}",
         )
     )
     return results

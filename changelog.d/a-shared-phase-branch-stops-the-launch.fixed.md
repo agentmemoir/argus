@@ -1,0 +1,1 @@
+A phase or group whose branch name another phase or group already earns is refused by `gitsync --mode branch`, which cuts no branch. The duplicate used to be reported as a warning while the launch went on and inherited the other phase's commits.

@@ -96,30 +96,39 @@ def _all_remote_urls(repo: str | Path, *, push: bool = False) -> list[str]:
     return urls
 
 
-def _canonical_remote_url(value: str | None) -> str:
+_SCP_URL = re.compile(r"^(?:[^/@]+@)?(?P<host>[^/:]+):(?P<path>.*)$")
+
+
+def canonical_remote_url(value: str | None) -> str:
+    """One string for each Git destination, whatever notation names it.
+
+    The https, ssh and scp-style (`git@host:owner/repo`) addresses of one
+    repository give the same string, as do the forms with or without a trailing
+    `.git` or slash. The scheme, user and port are dropped and the rest is
+    lowercased. The comparison errs toward equality, because equality refuses
+    the publish and inequality lets it through.
+    """
     value = (value or "").strip()
     if not value:
         return ""
-    if "://" not in value and not re.match(r"^[^/]+@[^:]+:", value):
-        return str(Path(value).expanduser().resolve())
-    parsed = urllib.parse.urlsplit(value)
-    if not parsed.scheme:
-        return value
-    return urllib.parse.urlunsplit(
-        (
-            parsed.scheme.lower(),
-            parsed.netloc.lower(),
-            parsed.path.rstrip("/") or "/",
-            parsed.query,
-            parsed.fragment,
-        )
-    )
+    if "://" in value:
+        parsed = urllib.parse.urlsplit(value)
+        if parsed.scheme == "file":
+            return str(Path(parsed.path).expanduser().resolve())
+        host, path = parsed.hostname or "", parsed.path
+    else:
+        match = _SCP_URL.match(value)
+        if match is None:
+            return str(Path(value).expanduser().resolve())
+        host, path = match["host"], match["path"]
+    path = path.strip("/").lower().removesuffix(".git")
+    return f"{host.lower()}/{path}"
 
 
 def _url_sets(repo: str | Path) -> tuple[set[str], set[str]]:
     """The canonical fetch and push destinations of every remote on ``repo``."""
-    fetch = {_canonical_remote_url(url) for url in _all_remote_urls(repo)}
-    push = {_canonical_remote_url(url) for url in _all_remote_urls(repo, push=True)}
+    fetch = {canonical_remote_url(url) for url in _all_remote_urls(repo)}
+    push = {canonical_remote_url(url) for url in _all_remote_urls(repo, push=True)}
     return fetch, push
 
 
