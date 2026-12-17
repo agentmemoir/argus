@@ -111,9 +111,10 @@ def _phase_branch_checks(base: Path) -> list[tuple[str, object, str]]:
     )
     results.append(
         (
-            "a missing integration branch is reported and continued",
-            res5["ok"] and "does not exist" in res5["warning"],
-            f"warning={res5.get('warning')}",
+            "a missing integration branch is refused, not continued",
+            res5["ok"] is False
+            and any("does not exist" in b for b in res5.get("blockers", [])),
+            f"ok={res5.get('ok')} blockers={res5.get('blockers')}",
         )
     )
 

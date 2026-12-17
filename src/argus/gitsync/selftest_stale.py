@@ -231,12 +231,14 @@ def _stale_receipt_checks(base: Path) -> list[tuple[str, object, str]]:
             nogh: dict[str, Any] = mode_published(pub3, 100613)
         results.append(
             (
-                "with GitHub unreachable the phase is still published, because "
-                "no merge proof is required",
+                "with GitHub unreachable a squash merge is not proven, so the "
+                "phase is not recorded published",
                 nogh["ok"]
-                and (phase_receipt(pub3, 100613) or {}).get("state") == "published",
-                f"ok={nogh.get('ok')} "
-                f"state={(phase_receipt(pub3, 100613) or {}).get('state')}",
+                and nogh.get("state") == "WAITING"
+                and (phase_receipt(pub3, 100613) or {}).get("state")
+                == "awaiting_review",
+                f"ok={nogh.get('ok')} state={nogh.get('state')} "
+                f"receipt={(phase_receipt(pub3, 100613) or {}).get('state')}",
             )
         )
         results.append(

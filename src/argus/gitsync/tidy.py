@@ -39,9 +39,10 @@ def tidy_published_checkout(
     idempotent step, derived from the receipt, run before branching on every
     tick. Whichever of the two effects lands first, the other one still happens.
 
-    Fail-closed in the same way ``return_to_integration`` is: a dirty tree, a
-    detached HEAD, or a missing integration branch stops and reports rather than
-    switching. A checkout sitting on a phase that is still ``awaiting_review`` is
+    Fail-closed in the same way ``return_to_integration`` is: a dirty tree that
+    cannot be preserved, a detached HEAD, or a missing integration branch stops
+    and reports rather than switching. A dirty tree is first preserved in a
+    scoped commit on the phase branch. A checkout sitting on a phase that is still ``awaiting_review`` is
     deliberately left alone — that phase is not done, and moving would put it on
     a branch the pipeline is not reviewing.
 

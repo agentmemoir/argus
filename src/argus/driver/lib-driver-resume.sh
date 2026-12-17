@@ -159,8 +159,10 @@ _drive_resume_branch() {   # <number> <rel>
       RESUME_LAUNCH_FAULT=1
       return 1
     fi
-    log "resume: could not put ${work_kind:-phase} $number on its own branch; continuing on $(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || printf 'the current branch'); the next tick retries (see $RUN_DIR/phase-branch.json)"
-    return 0
+    # The same refusal as the tick: nothing runs on the checked-out branch.
+    RESUME_REFUSAL="could not put ${work_kind:-phase} $number on its own branch; no launch, nothing ran on the checked-out branch (see $RUN_DIR/phase-branch.json); the next tick retries"
+    log "resume: $RESUME_REFUSAL"
+    return 1
   fi
   if group_active; then
     group_record_branch "$(selection_value branch <"$RUN_DIR/phase-branch.json")"

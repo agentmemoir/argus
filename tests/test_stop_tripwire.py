@@ -49,8 +49,8 @@ HELPER_STOPS = {"resume_refuse", "driver_orphan_check", "on_stop"}
 
 REASONS = {
     "exit_nonzero": "operator command, usage, broken install, or manual resume; not a tick stop",
-    "return_nonzero": "a helper signal, an owned check, an issue resume whose branch cut failed, the narrow lost-work stop at an unpreservable tidy, or a git hook setup that fails before a Glide launch, so the launch stops and the reason is logged",
-    "drive_rc_nonzero": "an owned check, an issue branch cut that failed (no launch on the base branch), a phase branch cut that crashed and wrote no result (no launch), or the narrow lost-work stop at an unpreservable tidy",
+    "return_nonzero": "a helper signal, an owned check, a branch cut that did not land (issue or phase, no launch), the narrow lost-work stop at a tidy that refuses a dirty checkout, or a git hook setup that fails before a Glide launch, so the launch stops and the reason is logged",
+    "drive_rc_nonzero": "an owned check, a branch cut that did not land or crashed (issue or phase, no launch on another branch), or the narrow lost-work stop at a tidy that refuses a dirty checkout",
     "drive_rc_zero_refusal": "a no-launch tick that warns and continues",
     "halt_marker": "operator stop, signal to a running job, orphaned run, or configuration halt",
     "resume_refuse": "owned reservation, running job, own state, or a usage error on --resume",

@@ -1,0 +1,1 @@
+`--mode published` records a phase as published only when GitHub reports its pull request merged, or its pull request commit is on the integration branch. An open pull request, or a squash merge that cannot be proven, stays awaiting review. ([#383](https://github.com/agentmemoir/argus/issues/383))

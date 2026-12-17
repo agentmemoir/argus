@@ -52,12 +52,14 @@ def test_a_fence_refusal_at_the_branch_cut_stops_the_tick(
     assert "continuing on" not in events
 
 
-def test_a_branch_failure_that_is_not_a_fence_stays_a_repair(
+def test_a_branch_failure_that_is_not_a_fence_never_launches(
     tmp_path: Path,
 ) -> None:
+    """A phase whose cut does not land runs on no branch but its own (issue #382)."""
     out = '{"ok": false, "mode": "branch", "state": "BLOCKED"}'
     output = shell(tmp_path, f"BRANCH_OUT='{out}'; BRANCH_RC=1\n" + CUT)
     events = (tmp_path / "events").read_text()
-    assert "rc=0 drive_rc=\n" in output
-    assert "continuing on" in events
-    assert "RESYNC" in events
+    assert "rc=0 drive_rc=1\n" in output
+    assert "no launch" in events
+    assert "continuing on" not in events
+    assert "RESYNC" not in events

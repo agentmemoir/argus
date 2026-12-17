@@ -320,4 +320,14 @@ STOP_ALLOWLIST = r"""
     driver/lib-driver-drive.sh	return_nonzero	fn:portable_lock_take|*) if kill -0 "$holder" 2>/dev/null; then rm -f "$pending"; return 1; fi ;;#1
     driver/lib-driver-drive.sh	return_nonzero	fn:portable_lock_take|if ! ln "$pending" "$lock" 2>/dev/null; then rm -f "$pending"; return 1; fi#1
     driver/lib-driver-drive.sh	exit_nonzero	fn:drive|portable_lock_take "$PORTABLE_LOCK" || exit 75#1
+    driver/lib-driver-drive.sh	drive_rc_nonzero	fn:_drive_cut_branch|_DRIVE_RC=1#5
+    driver/lib-driver-resume.sh	return_nonzero	fn:_drive_resume_branch|return 1#2
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#2
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#3
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#4
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#5
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#6
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#7
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#8
+    gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#9
 """

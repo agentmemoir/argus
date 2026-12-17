@@ -9,6 +9,7 @@ from typing import Any
 from argus.conventions import phase_run_dir
 from argus.gitsync.git import blocked, degraded
 from argus.gitsync.receipts import phase_receipt
+from argus.gitsync.review import phase_work_on_integration
 from argus.gitsync.runstate import (
     _commit_and_push_run_state,
     _phase_run_pathspec,
@@ -61,10 +62,12 @@ def mark_phase_published(
 ) -> dict[str, Any]:
     """Record that a phase's pull request is published.
 
-    The phase is marked once its commit, push, and pull request succeeded. No
-    merge is required and no local commit-id or receipt check gates it: a merge
-    is external, and a missing proof must not stop the run. A phase with no
-    receipt has nothing to mark, so it returns without writing. The rewritten
+    The phase is marked once its commit, push, and pull request succeeded and a
+    merge is proven: GitHub reports the pull request merged, or the pull request's
+    own commit is on the integration branch. A content match is not enough, so
+    until one of those holds the result is ``not-merged`` and nothing is written.
+    A phase with no receipt has nothing to mark, so it returns without writing.
+    The rewritten
     receipt is committed, and a commit or push that fails is reported rather
     than raised.
     """
@@ -103,13 +106,28 @@ def mark_phase_published(
             "the receipt records no pull request; nothing to mark, the next tick retries",
             action="no-publish-evidence",
         )
+    proof = phase_work_on_integration(root, int(phase), receipt)
+    if not proof["on_integration"] or proof["confirmed_by"] not in (
+        "github",
+        "commit-id",
+    ):
+        return dict(
+            info,
+            ok=True,
+            state="WAITING",
+            action="not-merged",
+            github=proof.get("github"),
+            blockers=[proof["reason"]],
+            hint="the pull request is not merged yet; the next tick records the "
+            "phase as published once a merge is proven",
+        )
     path = phase_run_dir(root, int(phase)) / "publication.json"
     data = dict(receipt)
     data["state"] = "published"
     data["public_commit"] = receipt.get("public_head")
     data["private_commit"] = receipt.get("private_head")
     data["merged_at"] = _phase_reservations_now()
-    data["merge_confirmed_by"] = {"public": "recorded", "private": "recorded"}
+    data["merge_confirmed_by"] = {"public": proof["confirmed_by"]}
     data.pop("engine_written_at_publish", None)
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     # The write is not enough on its own: an uncommitted receipt is dirt in the

@@ -341,11 +341,24 @@ _drive_cut_branch() {
         _DRIVE_RC=1
         return 0
       fi
-      # A phase branch cut that fails is a repair: launch on the branch the
-      # checkout already has and retry the cut next tick. The phase branch is published
-      # by the finalize push, which reports a real failure there.
-      log "could not put ${work_kind:-phase} $number on its own branch; continuing on $(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || printf 'the current branch'); the next tick retries (see $RUN_DIR/phase-branch.json)"
+      # A phase branch cut that did not land launches nothing. Running the phase
+      # on the checked-out branch would put its work on the integration branch or
+      # on another phase's branch, where no review reads it (belief 4). The cut is
+      # retried on the next tick, and the refusal is named once.
+      # One fault gets three attempts; the third raises Needs You once.
+      local refused_prior refused_count=0
+      refused_prior="$(cat "$RUN_DIR/branch-refused" 2>/dev/null || true)"
+      if [ "${refused_prior% *}" = "$number" ]; then refused_count="${refused_prior##* }"; fi
+      refused_count=$((refused_count + 1))
+      printf '%s %s' "$number" "$refused_count" >"$RUN_DIR/branch-refused"
+      if [ "$refused_count" -eq 3 ]; then
+        notify_phase "$rel" branch-refused "could not put the phase on its own branch after three attempts (see $RUN_DIR/phase-branch.json)"
+      fi
+      log "${work_kind:-phase} $number: could not put it on its own branch; no launch, nothing ran on the checked-out branch (see $RUN_DIR/phase-branch.json); the next tick retries"
+      _DRIVE_RC=1
+      return 0
     fi
+    rm -f "$RUN_DIR/branch-refused"
     # Only a group records a branch of its own. A single phase's branch is not a
     # group branch, and writing it here would leave a group's own record naming
     # a branch no group ever had.
