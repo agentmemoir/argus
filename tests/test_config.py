@@ -96,13 +96,24 @@ def test_flag_overrides_file_and_records_source():
 def test_missing_required_key_names_it():
     with tempfile.TemporaryDirectory() as tmp:
         document = copy.deepcopy(BASE)
-        del document["driver"]["runs"]
+        del document["board"]["repo"]
         path = write(tmp, json.dumps(document))
-        expect_error(lambda: cfgmod.load(str(path)), "driver.runs")
+        expect_error(lambda: cfgmod.load(str(path)), "board.repo")
         document = copy.deepcopy(BASE)
         del document["commands"]["glide"]
         path = write(tmp, json.dumps(document))
         expect_error(lambda: cfgmod.load(str(path)), "commands.glide")
+
+
+def test_configuration_without_board_is_refused():
+    with tempfile.TemporaryDirectory() as tmp:
+        document = copy.deepcopy(BASE)
+        del document["board"]
+        path = write(tmp, json.dumps(document))
+        expect_error(lambda: cfgmod.load(str(path)), "missing required object 'board'")
+        document["board"] = None
+        path = write(tmp, json.dumps(document))
+        expect_error(lambda: cfgmod.load(str(path)), "missing required object 'board'")
 
 
 def test_wrong_type_names_key():

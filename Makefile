@@ -123,6 +123,13 @@ example-check:
 		git init -q -b main examples/project/phases; \
 		git -C examples/project/phases remote add origin "$(CURDIR)/examples/runs/phases.git"; \
 	fi
+	@if [ ! -d examples/project/board/.git ]; then \
+		git init -q --bare examples/runs/board.git; \
+		git init -q -b claims examples/project/board; \
+		git -C examples/project/board remote add origin "$(CURDIR)/examples/runs/board.git"; \
+	fi
+	@mkdir -p examples/project/board/runs
+	@grep -qx 'runs/' examples/project/board/.git/info/exclude || echo 'runs/' >> examples/project/board/.git/info/exclude
 	@git -C examples/project/phases add -A
 	@git -C examples/project/phases rev-parse -q --verify HEAD >/dev/null 2>&1 \
 		|| git -C examples/project/phases -c user.email=argus@example.invalid \

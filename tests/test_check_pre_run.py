@@ -75,6 +75,12 @@ def build(tmp_path: Path, stub: Path, hook: list[str] | None) -> tuple[Path, Pat
                     "merge-check-max": 5,
                     "recover-own-claim": False,
                 },
+                "board": {
+                    "repo": str(tmp_path),
+                    "file": "claims.json",
+                    "branch": "claims",
+                    "remote": "origin",
+                },
                 "machine": {"id-file": str(tmp_path / "machine.id")},
                 "commands": {
                     "glide": str(stub),

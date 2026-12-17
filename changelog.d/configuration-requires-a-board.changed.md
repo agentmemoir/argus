@@ -1,0 +1,1 @@
+A configuration without the `board` object is refused before the first tick, and `--check` refuses it with the same message, because every tick reserves its work on the board. The sample, the examples, and the configuration reference name the board object as required. ([#365](https://github.com/agentmemoir/argus/issues/365))
