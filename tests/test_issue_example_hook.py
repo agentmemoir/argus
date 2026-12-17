@@ -51,9 +51,24 @@ def _fake_gitsync(
 
 
 def test_example_hook_points_at_a_script_that_exists() -> None:
+    # glide runs the hook from the example's repo-root (examples/project), so the
+    # path is resolved there, not from the Argus root.
     hook = yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))["hooks"]["post_step"]
     assert hook[0] == "python3", hook
-    assert (REPO / hook[1]).is_file(), hook
+    assert (REPO / "examples" / "project" / hook[1]).is_file(), hook
+
+
+def test_gitsync_modes_read_the_configuration_the_driver_loaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ok = (0, {"ok": True, "state": "OPEN"})
+    calls = _fake_gitsync(monkeypatch, [ok, ok])
+    monkeypatch.setenv("ARGUS_CONFIG_FILE", "/cfg/issue-config.jsonc")
+    assert _load_hook().main() == 0
+    modes = [c for c in calls if "--config" in c]
+    assert len(modes) == 3, calls
+    for call in modes:
+        assert call[call.index("--config") + 1] == "/cfg/issue-config.jsonc", call
 
 
 @pytest.mark.parametrize(

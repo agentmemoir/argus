@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The configuration schema: the key table, its shell variables, and the flag overrides."""
 
-from typing import NamedTuple
+from typing import NamedTuple, cast
+
+from argus.config.errors import ConfigError
 
 
 class Field(NamedTuple):
@@ -230,12 +232,43 @@ _OBJECT_KEYS = (
 _REPORT_KEY = {"machine.id-file": "machine.id"}
 
 
+# The least value of each integer key that a timing, limit, or geometry check
+# accepts. Zero or a negative value would stop a check, stall a tick, or busy-loop
+# it, so the loader refuses it by name.
+MINIMUMS: dict[str, int] = {
+    "driver.stale-after": 1,
+    "driver.outage-stale": 1,
+    "driver.quiet-minutes": 0,
+    "driver.keep-logs-days": 1,
+    "driver.merge-check-max": 1,
+    "tmux.width": 1,
+    "tmux.height": 1,
+    "tmux.refresh": 1,
+}
+
+# Folder names the driver state may not take: each names the folder above
+# driver.runs, so the driver would write its files outside its own folder.
+DOT_FOLDERS = (".", "..")
+
+
+def check_range(key: str, value: object) -> None:
+    """Refuse a driver state that is not one folder name, or a value below its least."""
+    if key == "driver.state" and (value in DOT_FOLDERS or "/" in cast("str", value)):
+        raise ConfigError(
+            "invalid value for key 'driver.state': must be a folder name, not a path"
+        )
+    least = MINIMUMS.get(key)
+    if least is not None and cast("int", value) < least:
+        raise ConfigError(f"invalid value for key '{key}': must be at least {least}")
+
+
 # The schema, the shell variable map, and the constants the loader, the
 # renderers, and the shell helpers read. Declared so which names other modules
 # may read is a statement rather than an accident of a leading underscore.
 __all__ = [
     "Field",
     "SCHEMA",
+    "check_range",
     "SHELL_VARS",
     "REPAIR_DEFAULTS",
     "_OBJECT_KEYS",

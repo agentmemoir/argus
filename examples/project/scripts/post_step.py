@@ -23,10 +23,16 @@ GITSYNC = [sys.executable, "-m", "argus.gitsync.main", "--kind", "issue"]
 BASE_SYNC = [sys.executable, "-m", "argus.gitsync.base_sync_cli"]
 
 
+def config_args() -> list[str]:
+    """The configuration file the driver loaded, so every mode reads the same one."""
+    config = os.environ.get("ARGUS_CONFIG_FILE", "")
+    return ["--config", config] if config else []
+
+
 def run_mode(args: list[str]) -> bool:
     """Run one gitsync mode; True only when it passed with no warning."""
     proc = subprocess.run(
-        [*GITSYNC, *args], capture_output=True, text=True, check=False
+        [*GITSYNC, *config_args(), *args], capture_output=True, text=True, check=False
     )
     print(proc.stdout.strip() or proc.stderr.strip())
     try:
@@ -53,7 +59,7 @@ def run_base_sync() -> bool:
         print("base-sync: no branch is checked out, so nothing was merged")
         return False
     proc = subprocess.run(
-        [*BASE_SYNC, "--repo", ".", "--pr-branch", branch],
+        [*BASE_SYNC, *config_args(), "--repo", ".", "--pr-branch", branch],
         capture_output=True,
         text=True,
         check=False,

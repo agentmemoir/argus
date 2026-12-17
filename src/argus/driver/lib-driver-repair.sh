@@ -377,7 +377,11 @@ run_repair_session() {
       before_file="$RUN_DIR/repair-$key.before.json"
       repair_snapshot "$folder" "$before_file" >/dev/null 2>&1 || true
       # The pipeline's hooks read the configuration file this driver loaded.
-      ARGUS_CONFIG_FILE="$ARGUS_CONFIG_FILE" "$CMD_GLIDE" run --pipeline "$REPAIR_PIPELINE" \
+      # The stage folder under the run state is glide's temporary folder, as in a phase run:
+      # the caller's TMPDIR may be mounted noexec.
+      mkdir -p "$RUN_DIR/stage-tmp"
+      ARGUS_CONFIG_FILE="$ARGUS_CONFIG_FILE" TMPDIR="$RUN_DIR/stage-tmp" \
+        BUN_TMPDIR="$RUN_DIR/stage-tmp" "$CMD_GLIDE" run --pipeline "$REPAIR_PIPELINE" \
         "${fresh_args[@]+"${fresh_args[@]}"}" \
         --input "repair_id=$key" --input "repair_task=$BASE_SYNC_NOTE$task" || rc=$?
       after="$("$CMD_GIT" -C "$wt" rev-parse HEAD 2>/dev/null)"

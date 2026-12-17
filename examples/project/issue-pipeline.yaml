@@ -15,7 +15,7 @@ hooks:
   # pull request and reads its draft state back. glide gates post_step, so the
   # hook exits non-zero when either mode refuses, and the step stays incomplete.
   # The path is relative to the repository root where glide runs.
-  post_step: ["python3", "examples/project/scripts/post_step.py"]
+  post_step: ["python3", "scripts/post_step.py"]
 
 inputs:
   issue_number: {type: int, required: true, description: "The GitHub issue number"}

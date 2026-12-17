@@ -316,4 +316,8 @@ STOP_ALLOWLIST = r"""
     gitsync/issue_modes.py	ok_false	fn:mode_issue_checkpoint|"ok": False,#1
     driver/lib-driver-bash.sh	return_nonzero	fn:require_bash_4_4|return 1#1
     driver/phase-driver.sh	exit_nonzero	fn:<top>|require_bash_4_4 "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" || exit 1#1
+    driver/lib-driver-drive.sh	return_nonzero	fn:portable_lock_take|printf '%s\n' "$BASHPID" >"$pending" || return 1#1
+    driver/lib-driver-drive.sh	return_nonzero	fn:portable_lock_take|*) if kill -0 "$holder" 2>/dev/null; then rm -f "$pending"; return 1; fi ;;#1
+    driver/lib-driver-drive.sh	return_nonzero	fn:portable_lock_take|if ! ln "$pending" "$lock" 2>/dev/null; then rm -f "$pending"; return 1; fi#1
+    driver/lib-driver-drive.sh	exit_nonzero	fn:drive|portable_lock_take "$PORTABLE_LOCK" || exit 75#1
 """
