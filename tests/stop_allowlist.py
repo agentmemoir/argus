@@ -270,6 +270,7 @@ STOP_ALLOWLIST = r"""
     gitsync/publish_phase.py	ok_false	fn:publish_phase|"ok": False,#8
     gitsync/publish_phase.py	ok_false	fn:publish_phase|"ok": False,#9
     gitsync/publish_phase.py	ok_false	fn:publish_phase|"ok": False,#10
+    gitsync/publish_phase.py	ok_false	fn:publish_phase|"ok": False,#11
     gitsync/publish_phase.py	ok_false	fn:publish_phase|outcome or {"ok": False, "mode": "publish", "phase": f"{int(phase):06d}"}#1
     gitsync/runstate.py	blocked_call	fn:_commit_and_push_run_state|return blocked(#1
     gitsync/runstate.py	raise_config	fn:_phase_run_pathspec|raise ConfigError(f"invalid phase number: {phase!r}") from None#1
