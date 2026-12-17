@@ -1,0 +1,1 @@
+The driver refuses bash older than 4.4 with one named line before any work, so macOS /bin/bash 3.2 no longer aborts its self-test on an empty array. The source command refuses Python older than 3.11 with one named line, where it printed a traceback. ([#362](https://github.com/agentmemoir/argus/issues/362), [#364](https://github.com/agentmemoir/argus/issues/364))

@@ -8,7 +8,7 @@ A blocked or failed run writes a halt marker, and a later tick checks published 
 
 ## Install
 
-Argus needs Bash, Git, tmux, and a Python with PyYAML. The publisher uses the `gh` you configure; notifications are optional.
+Argus needs Bash 4.4 or newer, Git, tmux, and Python 3.11 or newer with PyYAML. macOS ships bash 3.2 as `/bin/bash`, so install a newer one (for example `brew install bash`) and put it first on PATH. The publisher uses the `gh` you configure; notifications are optional.
 
 ```sh
 make install                     # link this working tree onto PATH
