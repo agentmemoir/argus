@@ -145,6 +145,7 @@ STOP_ALLOWLIST = r"""
     driver/lib-driver-select-flow.sh	drive_rc_zero_refusal	fn:_drive_choose_selection|{ _DRIVE_RC=0; return 0; }#5
     driver/lib-driver-select-flow.sh	drive_rc_nonzero	fn:_drive_choose_selection|{ _DRIVE_RC=1; return 0; }#7
     driver/lib-driver-select-real.sh	drive_rc_nonzero	fn:_drive_real_selection|{ _DRIVE_RC=1; return 0; }#1
+    driver/lib-driver-select-real.sh	drive_rc_nonzero	fn:_drive_real_selection|{ _DRIVE_RC=1; return 0; }#2
     driver/lib-driver-select.sh	return_nonzero	fn:tidy_published_checkout|return 1#1
     driver/lib-driver-session-claim.sh	return_nonzero	fn:session_claim_ensure|return 1#1
     driver/lib-driver-session-claim.sh	return_nonzero	fn:session_claim_ensure|return 1#2
@@ -258,6 +259,7 @@ STOP_ALLOWLIST = r"""
     gitsync/publish_issue.py	ok_false	fn:fence|ok=False,#3
     gitsync/publish_issue.py	ok_false	fn:fence|return dict(info, ok=False, state="FENCED", error=str(exc))#1
     gitsync/publish_issue.py	ok_false	fn:fence|return dict(info, ok=False, state="COORDINATION_UNAVAILABLE", error=str(exc))#1
+    gitsync/publish_issue.py	ok_false	fn:_merge_held|ok=False,#1
     gitsync/publish_phase.py	raise_config	fn:publish_phase|raise ConfigError(f"invalid phase number: {phase!r}") from exc#1
     gitsync/publish_phase.py	raise_config	fn:publish_phase|raise ConfigError(f"phase number out of range: {phase}")#1
     gitsync/publish_phase.py	raise_config	fn:publish_phase|raise ConfigError("publication requires phase-scoped run-state commit")#1
