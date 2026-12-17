@@ -81,13 +81,13 @@ def test_issue_open_pr_refuses_a_lost_claim(
 
 @pytest.mark.parametrize("ignored", [False, True])
 def test_issue_checkpoint_keeps_the_private_folder_out_of_the_commit(
-    publication: Publication, monkeypatch: pytest.MonkeyPatch, ignored: bool
+    publication: Publication, ignored: bool
 ) -> None:
-    """The private folder stays out, by an ignore rule or by an exclude pathspec.
+    """The private folder stays out of the commit, with or without an ignore rule.
 
-    The fixture's exclude file ignores vault/. With that line kept, the checkpoint
-    adds no pathspec. With the line removed, nothing ignores vault/, so the
-    checkpoint must add the exclude pathspec to keep it out of the commit.
+    The fixture's exclude file ignores vault/ unless this case removes that line.
+    The checkpoint stages tracked modifications only, so an untracked private file
+    is held either way.
     """
     _token, task = publication.claim(1234567)
     branch = mode_issue_branch(publication.root, 1234567, task)["branch"]
@@ -99,22 +99,12 @@ def test_issue_checkpoint_keeps_the_private_folder_out_of_the_commit(
             if line.strip() != "vault/"
         ]
         exclude.write_text("\n".join(kept) + "\n", encoding="utf-8")
-    adds: list[tuple[str, ...]] = []
-    real_git = issue_modes.git
-
-    def spy(root: Path, *args: str) -> tuple[int, str, str]:
-        if args[:1] == ("add",):
-            adds.append(args)
-        return real_git(root, *args)
-
-    monkeypatch.setattr(issue_modes, "git", spy)
     (publication.root / "code.txt").write_text("partial fix\n", encoding="utf-8")
+    assert git(publication.root, "add", "code.txt")[0] == 0
     (publication.private / "scratch.md").write_text("private note\n", encoding="utf-8")
     result = mode_issue_checkpoint(publication.root)
     # A degraded result also sets ok to true, so the warning key is checked too.
     assert result["ok"] and "warning" not in result, result
-    assert len(adds) == 1, adds
-    assert (":(exclude,literal)vault" in adds[0]) is not ignored, adds
     subject = git(publication.remote, "log", "-1", "--format=%s", branch)[1]
     assert subject == f"wip: work in progress on {branch}"
     names = git(publication.remote, "show", "--name-only", "--format=", branch)[1]
@@ -220,3 +210,24 @@ def test_issue_open_pr_refuses_a_flag_it_would_ignore(
     ):
         issue_mode(args)
     assert calls == []
+
+
+def test_issue_checkpoint_hands_off_tracked_changes_only(
+    publication: Publication,
+) -> None:
+    # Issue #433: the issue checkpoint hands off tracked modifications only.
+    _token, task = publication.claim(1234567)
+    mode_issue_branch(publication.root, 1234567, task)
+    root = publication.root
+    (root / "tracked.txt").write_text("v1\n", encoding="utf-8")
+    (root / "gone.txt").write_text("to delete\n", encoding="utf-8")
+    assert git(root, "add", "tracked.txt", "gone.txt")[0] == 0
+    assert git(root, "commit", "-qm", "track two files")[0] == 0
+    (root / "tracked.txt").write_text("v2\n", encoding="utf-8")
+    (root / "gone.txt").unlink()
+    (root / "new.txt").write_text("untracked\n", encoding="utf-8")
+    result = mode_issue_checkpoint(root)
+    assert result["ok"] and "warning" not in result, result
+    committed = git(root, "show", "--name-only", "--format=", "HEAD")[1]
+    assert committed.split() == ["tracked.txt"]
+    assert result["left_untracked"] == ["gone.txt", "new.txt"]

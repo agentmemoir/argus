@@ -64,7 +64,7 @@ Argus never starts an issue run on the base branch.
 
 Each issue gets its own branch, named `issue/<number>-<first three title words>`. For example, issue 266 with the title "Backup restore refuses a stale board" gets `issue/266-backup-restore-refuses`. A title with no letters or digits gives `issue/<number>-task`. An issue already in progress keeps the branch that its run folder records.
 
-The publication worker makes a minimal first commit and opens the draft pull request early. The `post_step` hook then reuses that draft and reads its draft state back. The hook runs `gitsync --kind issue --mode checkpoint`, which commits leftovers as a `wip:` commit and pushes them. Then it runs `gitsync --kind issue --mode open-pr --body-file FILE`. Both modes first check that this machine still holds the claim.
+The publication worker makes a minimal first commit and opens the draft pull request early. The `post_step` hook then reuses that draft and reads its draft state back. The hook runs `gitsync --kind issue --mode checkpoint`, which commits the tracked modifications as a `wip:` commit and pushes them. Untracked files and unstaged deletions are held and named in `left_untracked`. Then it runs `gitsync --kind issue --mode open-pr --body-file FILE`. Both modes first check that this machine still holds the claim.
 
 Argus does not merge pull requests. A person merges them.
 

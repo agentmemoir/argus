@@ -5,6 +5,7 @@
 from pathlib import Path
 from typing import Any, cast
 
+from argus.gitsync.checkpoint_stage import stage_tracked_changes
 from argus.gitsync.fence import phase_fence
 from argus.gitsync.git import (
     ConfigError,
@@ -293,7 +294,11 @@ def mode_checkpoint(
         info["left_uncommitted"] = sorted(
             set(dirty_paths(root)) - set(selected.split("\0"))
         )
-    rc, out, _ = git(root, "add", "-A", *(["--", *paths] if paths else []))
+    if paths:
+        rc, _, _ = git(root, "add", "-A", "--", *paths)
+    else:
+        rc, held = stage_tracked_changes(root)
+        info["left_untracked"] = held
     if rc != 0:
         return degraded(
             info, f"could not stage the checkout (git exit {rc}); retrying next tick"

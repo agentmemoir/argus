@@ -177,6 +177,9 @@ def _handoff_checks(base: Path) -> list[tuple[str, object, str]]:
     made: dict[str, Any] = ensure_phase_branch(pub, branch)
     if not made.get("ok"):
         return [("the handoff fixture could not cut a phase branch", False, str(made))]
+    (pub / "unfinished.txt").write_text("base\n", encoding="utf-8")
+    assert git(pub, "add", "unfinished.txt")[0] == 0
+    assert git(pub, "commit", "-qm", "track unfinished.txt")[0] == 0
     (pub / "unfinished.txt").write_text("half a phase\n", encoding="utf-8")
     pushed: dict[str, Any] = mode_checkpoint(pub)
     head: str = git(pub, "rev-parse", "HEAD")[1]

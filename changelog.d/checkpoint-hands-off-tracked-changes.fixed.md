@@ -1,0 +1,1 @@
+The release checkpoint and the issue checkpoint hand off tracked modifications only. Untracked files and unstaged deletions stay in the checkout and are named in `left_untracked` in the result; changes already staged go with the commit. ([#431](https://github.com/agentmemoir/argus/issues/431), [#433](https://github.com/agentmemoir/argus/issues/433))
