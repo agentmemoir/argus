@@ -18,7 +18,13 @@ default branch from gh, then a refusal that names ``--base`` as the way out.
 from pathlib import Path
 
 from argus.gitsync.gh import gh_default_branch
-from argus.gitsync.git import INTEGRATION_BRANCH, ConfigError, git, is_git_repo
+from argus.gitsync.git import (
+    INTEGRATION_BRANCH,
+    ConfigError,
+    default_remote,
+    git,
+    is_git_repo,
+)
 
 
 def local_integration_branch(root: str | Path) -> str | None:
@@ -33,7 +39,10 @@ def local_integration_branch(root: str | Path) -> str | None:
         return None
     if git(repo, "rev-parse", "--verify", INTEGRATION_BRANCH)[0] == 0:
         return INTEGRATION_BRANCH
-    rc, out, _ = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    remote = default_remote(repo)
+    if remote is None:
+        return None
+    rc, out, _ = git(repo, "symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD")
     if rc == 0 and out:
         return out.rsplit("/", 1)[-1]
     return None
@@ -60,7 +69,7 @@ def resolve_base(root: str | Path, base: str | None) -> str:
         return found
     raise ConfigError(
         f"cannot resolve the base branch for {root}: the checkout has no "
-        f"{INTEGRATION_BRANCH!r} branch and no origin/HEAD, and gh could not "
+        f"{INTEGRATION_BRANCH!r} branch and no remote HEAD, and gh could not "
         f"name the repository's default branch ({why}); pass --base <branch> "
         "to name the branch to open the pull request into"
     )

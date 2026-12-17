@@ -13,6 +13,7 @@ from argus.gitsync.paths import (
     assert_phase_branch_unique,
     group_branch,
 )
+from argus.gitsync.remote_tip import remote_tip
 from argus.gitsync.review import open_predecessor
 
 
@@ -90,12 +91,7 @@ def mode_branch(
             root, "rev-parse", "--verify", f"refs/heads/{predecessor['branch']}"
         )
         if rc != 0:
-            rc, _, _ = git(
-                root,
-                "rev-parse",
-                "--verify",
-                f"refs/remotes/origin/{predecessor['branch']}",
-            )
+            rc, _, _ = remote_tip(root, predecessor["branch"])
         if rc != 0:
             # The predecessor branch is gone. The phase's own branch is the
             # safe base; the warning names the missing branch and pull request.
@@ -135,12 +131,7 @@ def mode_branch(
             root, "rev-parse", "--verify", f"refs/heads/{predecessor['branch']}"
         )
         if rc_h != 0:
-            rc_h, head_now, _ = git(
-                root,
-                "rev-parse",
-                "--verify",
-                f"refs/remotes/origin/{predecessor['branch']}",
-            )
+            rc_h, head_now, _ = remote_tip(root, predecessor["branch"])
         recorded = predecessor.get("head")
         if rc_h == 0 and recorded and head_now != recorded:
             out["predecessor_moved"] = {

@@ -24,6 +24,7 @@ from argus.gitsync.receipts import (
     phase_receipt,
     pull_request_ref,
 )
+from argus.gitsync.remote_tip import remote_tip
 from argus.gitsync.review import open_predecessor
 from argus.gitsync.runstate import commit_leftover_run_state, runstate_repo
 
@@ -161,9 +162,7 @@ def _write_publication_receipt(
         base = carried["branch"]
         rc_b, base_head, _ = git(root, "rev-parse", "--verify", f"refs/heads/{base}")
         if rc_b != 0:
-            rc_b, base_head, _ = git(
-                root, "rev-parse", "--verify", f"refs/remotes/origin/{base}"
-            )
+            rc_b, base_head, _ = remote_tip(root, base)
         receipt["stacked_on"] = {
             "phase": f"{int(carried['phase']):06d}",
             "branch": base,
