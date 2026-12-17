@@ -175,3 +175,39 @@ def test_windows_follow_the_attached_client_and_have_no_fixed_size(
             client.terminate()
             client.wait(timeout=5)
         subprocess.run([tmux, "-L", server, "kill-server"], capture_output=True)
+
+
+# A window follows the attached client, read-only or not, so no text may say a
+# display cannot resize the agent. The phrases are the wording of that wrong claim.
+FALSE_RESIZE_CLAIMS = (
+    "pinned so an attached",
+    "cannot resize",
+    "ignores the client's size",
+)
+
+
+def test_no_text_says_an_attached_display_cannot_resize_a_window() -> None:
+    roots = [
+        REPO / "README.md",
+        REPO / "config.sample.jsonc",
+        REPO / "docs",
+        REPO / "examples",
+        REPO / "src",
+    ]
+    files: list[Path] = []
+    for root in roots:
+        if root.is_file():
+            files.append(root)
+        elif root.is_dir():
+            files.extend(
+                path
+                for path in root.rglob("*")
+                if path.is_file() and path.suffix in {".md", ".jsonc", ".sh", ".py"}
+            )
+    hits = [
+        f"{path.relative_to(REPO)}: {phrase}"
+        for path in files
+        for phrase in FALSE_RESIZE_CLAIMS
+        if phrase in path.read_text(encoding="utf-8")
+    ]
+    assert hits == []
