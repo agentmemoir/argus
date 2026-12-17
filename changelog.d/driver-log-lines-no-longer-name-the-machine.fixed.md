@@ -1,0 +1,1 @@
+The driver log no longer names the board machine on the lines that report a reservation or a recovered claim. The lines were missed by the earlier change that removed the machine ID from the driver log.

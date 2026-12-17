@@ -38,7 +38,7 @@ Hard safety rules, enforced by construction:
 * Never ``git pull`` (this repo sets ``pull.rebase = true``, which would
   rewrite history), never rebase, never force-push, never reset, never
   stash, never ``clean``. Fast-forward when possible, otherwise a plain
-  merge commit; a real conflict is aborted in start mode.
+  merge commit; a real conflict is left in place for the phase agent.
 * Unreviewed work is never at risk from a sync attempt. Every precondition is
   tested *before* git is asked to change anything, so a refusal is always
   reached with the index and the working tree exactly as they were.

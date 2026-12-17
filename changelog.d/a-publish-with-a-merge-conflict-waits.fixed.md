@@ -1,0 +1,1 @@
+A publication that finds a merge still in progress in a checkout now pushes nothing and writes no receipt. The conflicted paths are reported in the result, and the phase waits for the merge to be finished and committed. Before, the push was refused by the remote and the result gave the remote's error, not the conflict.

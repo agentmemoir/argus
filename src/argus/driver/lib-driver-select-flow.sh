@@ -72,9 +72,9 @@ _drive_choose_selection() {
             { _DRIVE_RC=1; return 0; }
           fi
           rel="$GROUP_MEMBER_REL"
-          log "reserved group [$(printf '%s' "$GROUP_MEMBERS" | tr '\n' ' ')] for $PHASE_MACHINE_ID; this tick runs member $number"
+          log "reserved group [$(printf '%s' "$GROUP_MEMBERS" | tr '\n' ' ')]; this tick runs member $number"
         fi
-        log "reserved ${work_kind:-phase} $number ($rel) for $PHASE_MACHINE_ID"
+        log "reserved ${work_kind:-phase} $number ($rel)"
         ;;
       WAIT_FOR_CLAIM)
         wait_phase="$(printf '%s' "$selection" | selection_value "$item_key")"
@@ -95,7 +95,7 @@ _drive_choose_selection() {
           # Our own claim, left behind by a run that crashed, was stopped, or
           # ended blocked. Take it back explicitly so the phase can finish.
           # A claim held by any other host still stops the line.
-          log "recovering own claim on ${work_kind:-phase} $wait_phase (status=$wait_status) for $PHASE_MACHINE_ID"
+          log "recovering own claim on ${work_kind:-phase} $wait_phase (status=$wait_status)"
           local recover_rc=0
           if [ "${DRIVER_STUB_COORDINATION:-}" = "nofence" ]; then
             # A takeover that reports success but hands back no fence.
@@ -172,7 +172,7 @@ print(record.get("reservation_id", ""), record.get("generation", ""))
                 { _DRIVE_RC=1; return 0; }
               fi
               rel="$GROUP_MEMBER_REL"
-              log "recovered group [$(printf '%s' "$GROUP_MEMBERS" | tr '\n' ' ')] on ${work_kind:-phase} $wait_phase for $PHASE_MACHINE_ID"
+              log "recovered group [$(printf '%s' "$GROUP_MEMBERS" | tr '\n' ' ')] on ${work_kind:-phase} $wait_phase"
             fi
             if [ -z "$rel" ] && [ "$work_kind" != issue ]; then
               log "claim recovery for $wait_phase returned no launch path from the work source; refusing to launch"

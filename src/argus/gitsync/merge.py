@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """One sync attempt: fast-forward, or a plain merge, and the refusal that stops it."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -71,8 +72,8 @@ def _merge(
 ) -> dict[str, Any]:
     """Integrate diverged histories with a plain merge commit: accept the
     remote changes while keeping every local commit. Never rebases or
-    forces. On a real conflict, start mode aborts and halts; push mode
-    leaves the conflict in place so the finalize agent can resolve it.
+    forces. On a real conflict the merge is left in place for the phase agent
+    to resolve, unless the caller passes abort_on_conflict=True.
 
     A real merge has a stricter precondition than a fast-forward, and it is
     git's rather than ours: git refuses to merge while the index differs from
@@ -145,6 +146,25 @@ def _merge(
     )
 
 
+def conflicts_left(repos: Sequence[Path | None]) -> list[dict[str, Any]]:
+    """The checkouts still mid-merge, with the paths git reports unmerged."""
+    held: list[dict[str, Any]] = []
+    for repo in dict.fromkeys(r for r in repos if r is not None):
+        if not is_git_repo(repo):
+            continue
+        _, unmerged, _ = git(repo, "diff", "--name-only", "--diff-filter=U")
+        merging, _, _ = git(repo, "rev-parse", "-q", "--verify", "MERGE_HEAD")
+        if unmerged or merging == 0:
+            held.append(
+                {
+                    "repo": str(repo),
+                    "conflicted": unmerged.splitlines(),
+                    "merge_in_progress": merging == 0,
+                }
+            )
+    return held
+
+
 def sync_one(
     repo: str | Path,
     mode: str,
@@ -155,11 +175,10 @@ def sync_one(
     that is mechanically safe.
 
     Fast-forwards a strictly-behind branch; merges (never rebases) a
-    diverged branch and keeps every local commit. In start mode a real
-    conflict, a dirty index, or a detached HEAD halts with the merge
-    aborted. In push mode an ahead branch is verified as a fast-forward
-    push, and a conflict is left in place for the finalize agent to
-    resolve. Returns a result dict; ok is the success flag."""
+    diverged branch and keeps every local commit. A real conflict is left in
+    place for the phase agent to resolve, in both modes. A dirty index or a
+    detached HEAD halts the sync. In push mode an ahead branch is verified as a
+    fast-forward push. Returns a result dict; ok is the success flag."""
     repo = Path(repo).resolve()
     info: dict[str, Any] = {"repo": str(repo), "mode": mode}
     if not is_git_repo(repo):

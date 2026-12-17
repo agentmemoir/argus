@@ -24,6 +24,7 @@ from argus.gitsync.group_review import (
     _group_pending,
     mark_group_pull_request_ready,
 )
+from argus.gitsync.merge import conflicts_left
 from argus.gitsync.review import open_predecessor
 from argus.gitsync.runstate import (
     commit_leftover_run_state,
@@ -183,6 +184,17 @@ def publish_phase(
                     "hint": "the checkouts could not be synced safely; no push "
                     "and no receipt, the next tick retries",
                 }
+        # A checkout still mid-merge is not pushed or receipted.
+        if outcome is None and (held := conflicts_left([root, private, run_repo])):
+            outcome = {
+                "ok": False,
+                "mode": "publish",
+                "phase": f"{int(phase):06d}",
+                "state": "RETRY",
+                "repos": results,
+                "conflicted": held,
+                "hint": "a merge is in progress; nothing pushed, no receipt",
+            }
         if outcome is None:
             checkouts = [root, private]
             if run_repo is not None and run_repo not in checkouts:
