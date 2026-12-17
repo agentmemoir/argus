@@ -5,6 +5,8 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from argus import conventions
 from argus.gitsync import runstate
 from argus.gitsync.git import git
@@ -41,8 +43,13 @@ def _repo(tmp_path: Path) -> Path:
 
 
 def test_an_unpushed_run_state_commit_is_pushed_by_the_next_clean(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A CI runner has no git identity, and the run-state commit needs one.
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@example.com")
+    monkeypatch.setenv("GIT_COMMITTER_NAME", "t")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "t@example.com")
     repo = _repo(tmp_path)
     remote = tmp_path / "remote.git"
     assert (
