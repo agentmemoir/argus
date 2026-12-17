@@ -78,6 +78,9 @@ def select_server_phase(
             raise
         store.migrate_board()
         state, _commit = store.read()
+    # A claim past its window expires before the selector reads it as live.
+    if reserve and store.expire_stale():
+        state, _commit = store.read()
     index_done = index_complete(repo, phases)
     reviews: list[dict[str, Any]] = []
     decisions: list[dict[str, Any]] = []

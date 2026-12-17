@@ -172,6 +172,9 @@ class FakeStore:
     def read(self) -> tuple[dict[str, Any], str]:
         return self.state, "fake"
 
+    def expire_stale(self) -> list[dict[str, Any]]:
+        return []
+
 
 GATE_OPEN = (
     "### Decision Gates\n"

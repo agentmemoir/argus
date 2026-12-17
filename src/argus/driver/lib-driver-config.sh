@@ -126,6 +126,11 @@ work_preflight() {
     PREFLIGHT_REASON="glide is missing ('$CMD_GLIDE'); install glide before starting Argus"
     return 1
   fi
+  if ! command -v "$CMD_TMUX" >/dev/null 2>&1 \
+      && { [ ! -f "$CMD_TMUX" ] || [ ! -x "$CMD_TMUX" ]; }; then
+    PREFLIGHT_REASON="tmux is missing ('$CMD_TMUX'); install tmux before starting Argus"
+    return 1
+  fi
   local pipeline_error
   if ! pipeline_error="$("$PYTHON" - "$ARGUS" "$REPO" "${ARGUS_CONFIG_ARGS[@]}" <<'PY' 2>&1
 import sys

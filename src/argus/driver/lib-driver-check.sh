@@ -8,9 +8,11 @@
 # flag or the file supplied it. Every schema key has a line, and an optional key
 # the file omitted says so rather than reading as a healthy default.
 check_config_value() {
-  local var="$1" value source
+  local var="$1" value="" source
   case "$var" in
     PHASE_INCLUDE|PHASE_EXCLUDE) eval "value=\"\${$var[*]-}\"" ;;
+    # A heartbeat URL can carry a token in its path, so only its presence is shown.
+    HEARTBEAT_URL) [ -z "${!var-}" ] || value="configured (URL not shown)" ;;
     *) value="${!var-}" ;;
   esac
   value="${value//$'\n'/,}"
@@ -215,7 +217,11 @@ check() {
   else
     echo "work source command line: accepted (exit $selector_rc)"
   fi
-  echo "heartbeat: ${HEARTBEAT_URL:-unset}"
+  if [ -n "${HEARTBEAT_URL:-}" ]; then
+    echo "heartbeat: configured (URL not shown)"
+  else
+    echo "heartbeat: unset"
+  fi
   echo "stall threshold: ${STALE_AFTER_SEC}s"
   echo "tmux detached default size: ${TMUX_WIDTH}x${TMUX_HEIGHT} (windows follow the attached client)"
   if tmux_session_exists; then
