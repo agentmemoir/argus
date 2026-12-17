@@ -108,6 +108,7 @@ strand_expect_refused() {
     ARGUS_CONFIG_FILE="$tmp/strand-config.jsonc"
     selftest_write_config "$strand_root" "$ARGUS_CONFIG_FILE" "$BOARD_DIR"
     load_fixture_config "$ARGUS_CONFIG_FILE"
+    strand_phases_dir="$PHASES_DIRECTORY"
     WORK_SOURCE_FLAGS=(--source phases)
     strand_run="$WF/$DRIVER_STATE"
     mkdir -p "$strand_run"
@@ -245,8 +246,9 @@ strand_expect_refused() {
     fi
     wait_phase_window_gone
 
-    # Back to the fixture's own folder: every case below selects from it.
-    PHASES_DIRECTORY=""; WORK_SOURCE_FLAGS=()
+    # Back to the fixture's own folder: every case below selects from it. An
+    # empty folder makes the branch cut refuse for want of phases.directory.
+    PHASES_DIRECTORY="$strand_phases_dir"; WORK_SOURCE_FLAGS=()
 
     # Then the takeover: the tick must reach the launch with the phase's work
     # still in the index and both remotes moved.
