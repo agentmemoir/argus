@@ -146,10 +146,12 @@ def _build(
         if name in raw and raw[name] is not None and not isinstance(raw[name], dict):
             raise ConfigError(f"invalid type for key '{name}': expected object")
 
-    board_value = raw.get("board")
-    board = (
-        cast("dict[str, Any]", board_value) if isinstance(board_value, dict) else None
-    )
+    if not isinstance(raw.get("board"), dict):
+        raise ConfigError(
+            "missing required object 'board': every configuration names a "
+            "coordination board. Add board.repo, board.file, board.branch, and "
+            "board.remote (docs/configuration.md shows the object)"
+        )
     phases_value = raw.get("phases")
     phases = (
         cast("dict[str, Any]", phases_value) if isinstance(phases_value, dict) else None
@@ -171,7 +173,7 @@ def _build(
     provider = overrides.get("driver")
     if provider is None:
         provider = _lookup(raw, "driver.provider")[1]
-    validate_presence(provider, issues, board)
+    validate_presence(provider, issues)
 
     supplied: dict[str, tuple[object, str]] = {}
     for field in SCHEMA:
@@ -198,7 +200,7 @@ def _build(
     values: dict[str, object] = {}
     sources: dict[str, str] = {}
     for field in SCHEMA:
-        required = _is_required(field, board, notify, issues, runstate, provider)
+        required = _is_required(field, notify, issues, runstate, provider)
         if field.key in supplied:
             raw_value, source = supplied[field.key]
             _check_type(field, raw_value)
@@ -212,19 +214,18 @@ def _build(
             sources[key] = source
         elif required:
             raise ConfigError(f"missing required key '{field.key}'")
-    # A board keeps its run folder inside its own checkout. Unset, the folder is
+    # The board keeps its run folder inside its own checkout. Unset, the folder is
     # `runs` in that checkout; set anywhere else, the config is refused by name.
-    if board is not None:
-        board_repo = cast("Path", values["board.repo"])
-        if "driver.runs" not in values:
-            values["driver.runs"] = board_repo / "runs"
-            sources["driver.runs"] = "default"
-        runs = cast("Path", values["driver.runs"])
-        if runs == board_repo or not runs.is_relative_to(board_repo):
-            raise ConfigError(
-                "invalid value for key 'driver.runs': the folder must be inside "
-                f"board.repo ({board_repo}), or unset to use its runs folder"
-            )
+    board_repo = cast("Path", values["board.repo"])
+    if "driver.runs" not in values:
+        values["driver.runs"] = board_repo / "runs"
+        sources["driver.runs"] = "default"
+    runs = cast("Path", values["driver.runs"])
+    if runs == board_repo or not runs.is_relative_to(board_repo):
+        raise ConfigError(
+            "invalid value for key 'driver.runs': the folder must be inside "
+            f"board.repo ({board_repo}), or unset to use its runs folder"
+        )
     # The repair pipeline sits beside the work pipeline unless the file names it.
     if "repair.pipeline" not in values:
         values["repair.pipeline"] = Path(str(values["pipeline"])).parent / "repair.yaml"
@@ -251,7 +252,6 @@ def _build(
 
 def _is_required(
     field: Field,
-    board: dict[str, Any] | None,
     notify: dict[str, Any] | None,
     issues: dict[str, Any] | None,
     runstate: dict[str, Any] | None,
@@ -259,8 +259,6 @@ def _is_required(
 ) -> bool:
     if field.required == "required":
         return True
-    if field.required == "board":
-        return board is not None
     if field.required == "phases":
         return provider in (None, "phase", "phases")
     if field.required == "notify":
@@ -269,8 +267,6 @@ def _is_required(
         return issues is not None and provider == "issues"
     if field.required == "runstate":
         return runstate is not None
-    if field.required == "runs":
-        return board is None
     return False
 
 

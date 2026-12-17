@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check the argus.config command line: formats, flags, and the default file."""
 
+import copy
 import json
 import shlex
 import tempfile
@@ -27,12 +28,22 @@ def test_shell_format():
         check("BOARD_REPO=" in out, out)
 
 
+def test_missing_board_is_refused_at_the_command_line():
+    with tempfile.TemporaryDirectory() as tmp:
+        document = copy.deepcopy(BASE)
+        del document["board"]
+        path = write(tmp, json.dumps(document))
+        result = run_cli(["--config", str(path), "--format", "shell"], tmp)
+        check(result.returncode != 0, result.stdout)
+        check("missing required object 'board'" in result.stderr, result.stderr)
+        check("BOARD_REPO=" not in result.stdout, result.stdout)
+
+
 def test_shell_format_omits_absent_objects():
     with tempfile.TemporaryDirectory() as tmp:
         path = write(tmp, json.dumps(BASE))
         result = run_cli(["--config", str(path), "--format", "shell"], tmp)
         check(result.returncode == 0, result.stderr)
-        check("BOARD_REPO=" not in result.stdout, result.stdout)
         check("DISCORD_CHANNEL=" not in result.stdout, result.stdout)
         check("HERMES_PROFILE_NAME=" not in result.stdout, result.stdout)
         check("NOTIFY_DISABLED=" not in result.stdout, result.stdout)

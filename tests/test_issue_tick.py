@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """One real issue tick claims on a fixture board and launches only the stub."""
 
+import copy
 import json
 import os
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from config_fixture import BASE, write
 from issues_fixture import argv, fake_gh, fixture_update, issue
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -293,15 +295,28 @@ def test_readiness_report_names_the_github_failure(
     assert error not in report.stdout, "gh's own text must not reach the report"
 
 
-def test_phase_machine_without_a_board_still_refuses_cleanly() -> None:
-    # The issue board threading must not change how a phase machine with no
-    # board is refused: a typed result, never a traceback.
-    result = subprocess.run(
+def test_phase_machine_without_a_board_is_refused_by_the_loader() -> None:
+    # Every configuration names a board, so the loader refuses one without it
+    # before the selector runs: a named refusal, never a traceback.
+    with tempfile.TemporaryDirectory() as tmp:
+        document = copy.deepcopy(BASE)
+        del document["board"]
+        config = write(tmp, json.dumps(document))
+        result = _next_phase_without_board(config)
+    assert result.returncode == 2, result.stderr
+    assert "Traceback" not in result.stderr
+    assert "missing required object 'board'" in result.stdout + result.stderr, (
+        result.stdout + result.stderr
+    )
+
+
+def _next_phase_without_board(config: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         [
             sys.executable,
             str(ROOT / "src/argus/select/next_phase.py"),
             "--config",
-            str(ROOT / "examples/argus-config.jsonc"),
+            str(config),
             "--source",
             "phases",
             "--server",
@@ -317,9 +332,3 @@ def test_phase_machine_without_a_board_still_refuses_cleanly() -> None:
         timeout=60,
         check=False,
     )
-    assert result.returncode == 2, result.stderr
-    assert "Traceback" not in result.stderr
-    assert json.loads(result.stdout) == {
-        "error": "reservation board repository is not configured",
-        "state": "COORDINATION_UNAVAILABLE",
-    }

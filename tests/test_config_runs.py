@@ -53,13 +53,3 @@ def test_a_run_folder_outside_the_board_checkout_is_refused_by_name() -> None:
                 lambda path=path: cfgmod.load(str(path)),
                 "invalid value for key 'driver.runs'",
             )
-
-
-def test_without_a_board_the_run_folder_is_still_required() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        document = copy.deepcopy(BASE)
-        del document["driver"]["runs"]
-        path = write(tmp, json.dumps(document))
-        expect_error(
-            lambda: cfgmod.load(str(path)), "missing required key 'driver.runs'"
-        )
