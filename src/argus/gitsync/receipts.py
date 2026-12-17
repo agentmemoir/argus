@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import Any, cast
 
 from argus.conventions import (
+    board_repo,
     phase_file_parts,
     phase_paths,
     phase_run_dir,
     runs_dir,
     setting,
 )
+from argus.conventions import phases_folder as configured_phases_folder
 from argus.gitsync.git import git
 from argus.gitsync.paths import phases_folder
 
@@ -101,8 +103,11 @@ def _run_phase_number(entry: Path) -> int | None:
 
 def _phase_run_entries(root: str | Path) -> Iterator[tuple[int, Path]]:
     if setting("pipeline", None) is not None:
-        phases = phases_folder(root)
-        for phase_file in phase_paths(phases):
+        if configured_phases_folder(root) is None and board_repo(root) is None:
+            # Issues-only configuration: no phases folder and no board repository,
+            # so there are no phase files to read.
+            return
+        for phase_file in phase_paths(phases_folder(root)):
             parts = phase_file_parts(phase_file)
             if parts is not None:
                 entry = phase_run_dir(root, parts[0], phase_file)

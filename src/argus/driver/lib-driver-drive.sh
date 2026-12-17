@@ -8,12 +8,41 @@
 # path without running a tick. They live here rather than inline so the two
 # callers cannot drift apart.
 
+# The portable (no-flock) driver lock file. A tick takes it in drive(), and every
+# command that takes the driver lock takes the same file, so they exclude each other.
+driver_portable_lock_file() {
+  printf '%s\n' "$RUN_DIR/driver.lock.pid"
+}
+
+# Give the driver lock back: close fd 9, and without flock remove the portable lock
+# file when this process still holds it. A stop or release that returns the lock
+# must not leave a live pid behind, or a tick and the next command would be refused.
+driver_lock_drop() {
+  exec 9>&- || true
+  local file
+  file="$(driver_portable_lock_file)"
+  if [ "$(cat "$file" 2>/dev/null || true)" = "$BASHPID" ]; then rm -f "$file"; fi
+}
+
+# Take the portable lock, or keep it when this process already holds it: a stop and
+# an abandon run in one shell share the lock, as their flock descriptors do.
+driver_portable_take() {
+  local file holder
+  file="$(driver_portable_lock_file)"
+  holder="$(cat "$file" 2>/dev/null || true)"
+  if [ "$holder" = "$BASHPID" ]; then return 0; fi
+  portable_lock_take "$file"
+}
+
 # Take the driver lock, or report that another instance holds it.
 driver_lock_take() {
   mkdir -p "$RUN_DIR"
   if command -v flock >/dev/null 2>&1; then
     exec 9>"$LOCK"
     flock -n 9 || { log "another driver instance holds the lock; skip"; return 1; }
+  elif ! driver_portable_take; then
+    log "another driver instance holds the lock; skip"
+    return 1
   fi
   return 0
 }
@@ -22,10 +51,16 @@ driver_lock_take() {
 # bounded, and the caller proceeds without the lock when it is not won: a stop
 # must still write its halt marker, and a release must still return the group.
 driver_lock_wait() {   # [tries]
-  command -v flock >/dev/null 2>&1 || return 0
   mkdir -p "$RUN_DIR"
-  exec 9>"$LOCK"
   local tries="${1:-10}" i=0
+  if ! command -v flock >/dev/null 2>&1; then
+    while [ "$i" -lt "$tries" ]; do
+      driver_portable_take && return 0
+      i=$((i + 1)); sleep 0.1
+    done
+    return 1
+  fi
+  exec 9>"$LOCK"
   while [ "$i" -lt "$tries" ]; do
     flock -n 9 && return 0
     i=$((i + 1)); sleep 0.1
@@ -413,7 +448,7 @@ drive() {
     # called inside a command substitution. The trap then removed nothing, the
     # file stayed, and every later tick in that process found the lock held
     # and skipped while reporting success.
-    PORTABLE_LOCK="$RUN_DIR/driver.lock.pid"
+    PORTABLE_LOCK="$(driver_portable_lock_file)"
     (
       # The lock is taken in the worker, so the pid it records is the one that runs
       # the tick. Exit 75 means a live tick holds the lock.

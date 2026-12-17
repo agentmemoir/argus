@@ -1,0 +1,1 @@
+On hosts without `flock`, `abandon`, `--resume`, `--stop` and `--release` now take the same driver lock file as a tick, so they no longer run beside a live tick. ([#396](https://github.com/agentmemoir/argus/issues/396))

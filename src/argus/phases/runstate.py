@@ -36,6 +36,16 @@ def _run_dir(
         return None
 
 
+def _names_phase(residue: dict[str, Any], number: int) -> bool:
+    """Whether a residue's phase field names this phase.
+
+    The tick writes the six-digit key (`000100`) and an operator may type the
+    number without zeros, so the field is read as a number, not compared as text.
+    """
+    phase = residue.get("phase")
+    return isinstance(phase, str) and phase.isdigit() and int(phase) == number
+
+
 def _read_json(path: Path) -> dict[str, Any] | None:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -98,7 +108,7 @@ def run_abandoned(
     residue = _read_json(directory / ABANDONED_FILENAME)
     if residue is None or residue.get("version") != 1:
         return False
-    return residue.get("phase") == str(number)
+    return _names_phase(residue, number)
 
 
 def run_failed(
@@ -118,4 +128,4 @@ def run_failed(
     residue = _read_json(directory / FAILED_FILENAME)
     if residue is None or residue.get("version") != 1:
         return False
-    return residue.get("phase") == str(number)
+    return _names_phase(residue, number)
