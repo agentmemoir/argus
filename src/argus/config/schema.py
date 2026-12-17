@@ -18,13 +18,10 @@ class Field(NamedTuple):
 # The schema, in report order. `required` is one of:
 #   "required" - always needed;
 #   "optional" - never required;
-#   "board"    - required only when the `board` object is present;
 #   "phases"   - required only when the work source is the phase source;
 #   "notify"   - required only when the `notify` object is present;
 #   "issues"   - required only when the `issues` object is present;
 #   "runstate" - required only when the `runstate` object is present;
-#   "runs"     - required only when the `board` object is absent: with a board,
-#                it defaults to `runs` inside `board.repo`.
 SCHEMA = (
     Field("repo-root", "path", "required"),
     Field("pipeline", "path", "required"),
@@ -40,7 +37,8 @@ SCHEMA = (
     Field("driver.provider", "str", "required"),
     Field("driver.include", "str-list", "required"),
     Field("driver.exclude", "str-list", "optional"),
-    Field("driver.runs", "path", "runs"),
+    # Unset, the run folder is `runs` inside `board.repo`.
+    Field("driver.runs", "path", "optional"),
     Field("driver.state", "str", "required"),
     Field("driver.stale-after", "int", "required"),
     Field("driver.outage-stale", "int", "required"),
@@ -68,12 +66,14 @@ SCHEMA = (
     Field("tmux.phase-window", "str", "required"),
     Field("tmux.idle-script", "str", "required"),
     Field("tmux.refresh", "int", "required"),
-    Field("board.repo", "path", "board"),
+    # The coordination board. Every tick reserves its work on this branch of
+    # its own checkout, so every configuration names one.
+    Field("board.repo", "path", "required"),
     # A path inside the board repository, so it stays repository-relative.
-    Field("board.file", "str", "board"),
+    Field("board.file", "str", "required"),
     Field("board.issues-file", "str", "issues"),
-    Field("board.branch", "str", "board"),
-    Field("board.remote", "str", "board"),
+    Field("board.branch", "str", "required"),
+    Field("board.remote", "str", "required"),
     Field("board.backup-branch", "str", "optional"),
     # Where run state is committed and confirmed: `repo` is the checkout that
     # holds the run directory, `remote` the remote to push and confirm against,
@@ -118,7 +118,7 @@ SCHEMA = (
 )
 
 # Dotted key -> shell variable, in the same order as SCHEMA. The shell format
-# prints one variable per present key, so board/notify stay unset when absent.
+# prints one variable per present key, so notify stays unset when absent.
 SHELL_VARS = {
     "repo-root": "REPO",
     "pipeline": "PIPELINE",

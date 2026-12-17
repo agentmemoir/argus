@@ -111,7 +111,7 @@ def main(argv: list[str]) -> int:
             return 1
         print(result.stdout.strip())
 
-        (EXAMPLES / "runs").mkdir(exist_ok=True)
+        (EXAMPLES / "project" / "board" / "runs").mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         env["PATH"] = os.pathsep.join(
             [str(venv / "bin"), str(EXAMPLES / "check-bin"), env.get("PATH", "")]

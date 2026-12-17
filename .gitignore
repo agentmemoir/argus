@@ -14,3 +14,5 @@ target/
 # The example phases checkout's Git state is created by `make example-check`.
 # The sample work item is committed; only the generated Git state is ignored.
 examples/project/phases/.git/
+# The example board checkout is created by `make example-check` and holds no committed files.
+examples/project/board/

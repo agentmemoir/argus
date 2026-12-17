@@ -58,6 +58,12 @@ BASE: dict[str, Any] = {
         "idle-script": "phase-tmux-idle.sh",
         "refresh": 15,
     },
+    "board": {
+        "repo": ".",
+        "file": "claims.json",
+        "branch": "claims",
+        "remote": "origin",
+    },
 }
 
 

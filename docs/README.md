@@ -1,6 +1,6 @@
 # Argus Documentation
 
-Argus runs an unattended work queue. A tick selects work, starts its pipeline in tmux, watches the run, reserves the work on a shared Git board when one is configured, and publishes the result.
+Argus runs an unattended work queue. A tick selects work, starts its pipeline in tmux, watches the run, reserves the work on the shared Git board, and publishes the result.
 
 These pages cover all of Argus. Start with the [project README](../README.md) for what Argus is and how to install it, then the pages below.
 
