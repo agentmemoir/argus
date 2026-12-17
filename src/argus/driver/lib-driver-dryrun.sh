@@ -22,7 +22,7 @@ _drive_dry_run() {
         if [ -z "$record_reason" ]; then
           log "dry-run: halt record for phase $HALT_REC_PHASE (state ${HALT_REC_STATE:-unknown}) present; would resume it"
         else
-          log "dry-run: would refuse the resume (state ${HALT_REC_STATE:-unknown} is not blocked) and re-halt"
+          log "dry-run: halt record for phase $HALT_REC_PHASE (state ${HALT_REC_STATE:-unknown}): $record_reason; would resume it, continuing on its own branch for the repair"
         fi
       else
         log "dry-run: halt record $HALT_RECORD is malformed; would re-halt"
