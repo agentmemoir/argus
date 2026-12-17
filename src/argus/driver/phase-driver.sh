@@ -54,8 +54,9 @@
 # It holds an `idle` window (status, created once) and a `phase` window (created
 # per launch, closes itself when the phase ends). "Busy" therefore means the
 # phase window exists, NOT that the session exists. Attach a display with
-# `tmux attach -t development -r`; -r is read-only and ignores the client's
-# size, so the display cannot resize the agent's pane.
+# `tmux attach -t development -r`. -r makes the display read-only, but it does
+# not stop the display's size from counting: the windows follow the attached
+# client, so a display resizes the agent's pane.
 #
 # The launch is opened with the repository root as its working directory and
 # given a phase file path relative to it, so a phases folder outside this

@@ -131,7 +131,8 @@
     // The session name. Required.
     "session": "development",
 
-    // The pane geometry, pinned so an attached display cannot resize the agent.
+    // The size of a window when no client is attached. Each window follows the
+    // attached client's size, so an attached display sets the agent's size.
     // Required.
     "width": 164,
     "height": 56,
