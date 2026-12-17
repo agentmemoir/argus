@@ -74,7 +74,7 @@ _drive_dry_run() {
             && [ "$wait_phase" != "" ]; then
           log "dry-run: would recover this host's own claim on ${work_kind:-phase} $wait_phase and launch it"
         else
-          log "dry-run: WAIT_FOR_CLAIM (${work_kind:-phase} $wait_phase, owner $wait_owner); no launch"
+          log "dry-run: WAIT_FOR_CLAIM (${work_kind:-phase} $wait_phase); no launch"
         fi
         ;;
       COORDINATION_INCONSISTENT)

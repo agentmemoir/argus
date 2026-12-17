@@ -141,11 +141,11 @@ class ReservationConflict(CoordinationError):
         self.phase = phase
         self.record = record or {}
         self.reason = reason
-        owner = self.record.get("machine_id", "unknown")
+        # The owner's machine ID is left out: this message reaches logs and
+        # notifications, and machine IDs stay in the board's own records.
         status = self.record.get("status", "unknown")
         super().__init__(
-            f"{kind} {phase} is unavailable ({self.reason}; "
-            f"owner={owner}, status={status})"
+            f"{kind} {phase} is unavailable ({self.reason}; status={status})"
         )
 
 

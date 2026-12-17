@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from argus.conventions import board_repo, setting
+from argus.gitsync.redact import redact_git_text
 from argus.gitsync.summary import summarize
 
 FETCH_TIMEOUT_S = 180
@@ -92,10 +93,15 @@ def git(
     except FileNotFoundError as exc:
         raise ConfigError("git is not on PATH") from exc
     except subprocess.TimeoutExpired:
-        return 124, "", f"git {' '.join(args)} timed out after {timeout}s"
+        note = f"git {' '.join(args)} timed out after {timeout}s"
+        return 124, "", redact_git_text(note)
+    # Stdout is kept as git wrote it unless the command failed: callers parse
+    # successful output, and a failure's output is only ever reported.
+    out = p.stdout if p.returncode == 0 else redact_git_text(p.stdout)
+    err = redact_git_text(p.stderr)
     if raw:
-        return p.returncode, p.stdout, p.stderr
-    return p.returncode, p.stdout.strip(), p.stderr.strip()
+        return p.returncode, out, err
+    return p.returncode, out.strip(), err.strip()
 
 
 def push_moved(porcelain: str, branch: str) -> bool:

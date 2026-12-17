@@ -166,7 +166,7 @@ tmux_phase_window_open() {
   # No resize here: the window takes its size from the attached client, or from
   # default-size when none is attached.
   # pipe-pane must name the phase window, not the session.
-  [ -z "$logfile" ] || "$TMUX_BIN" pipe-pane -t "$wid" -o "cat >> '$logfile'" 2>/dev/null || true
+  [ -z "$logfile" ] || "$TMUX_BIN" pipe-pane -t "$wid" -o "cat >> $(printf '%q' "$logfile")" 2>/dev/null || true
   return 0
 }
 

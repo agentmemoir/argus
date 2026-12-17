@@ -201,7 +201,7 @@ print(record.get("reservation_id", ""), record.get("generation", ""))
             { _DRIVE_RC=1; return 0; }
           fi
         else
-          log "WAIT_FOR_CLAIM for ${work_kind:-phase} $wait_phase (owner=$wait_owner status=$wait_status); no launch"
+          log "WAIT_FOR_CLAIM for ${work_kind:-phase} $wait_phase (status=$wait_status); no launch"
           # This machine's completed issue run gets no launch here, so the launch's
           # hold never runs. The same hold closes a checked no-change issue or raises
           # its one notice, and starts nothing.
