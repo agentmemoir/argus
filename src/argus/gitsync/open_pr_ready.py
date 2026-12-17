@@ -10,7 +10,8 @@ Each one is a refusal with a way out, and each is read before any create.
 from pathlib import Path
 
 from argus.gitsync.gh_read import gh_repository_is_fork
-from argus.gitsync.git import ConfigError, git
+from argus.gitsync.git import ConfigError, default_remote, git
+from argus.gitsync.remote_tip import remote_tip
 
 
 def text_from_file(path: str | Path | None, flag: str) -> str | None:
@@ -60,31 +61,34 @@ def unpushed_refusal(root: Path, branch: str) -> str | None:
 
     gh creates a pull request from a branch the remote already has, so a branch
     that was never pushed comes back as a bare gh exit and no way out. The two
-    checks are local: the refs this checkout keeps for ``origin``, which record
+    checks are local: the refs this checkout keeps for its default remote, which record
     what the remote had at the last fetch or push.
 
     That is a gap worth naming: a branch pushed from another checkout and not
     fetched here reads as never pushed, so the message offers the fetch as well
-    as the push. A checkout with no ``origin`` remote is left to gh, which fails
+    as the push. A checkout with no default remote is left to gh, which fails
     on it with its own words.
     """
-    rc, url, _ = git(root, "remote", "get-url", "origin")
+    remote = default_remote(root)
+    if remote is None:
+        return None
+    rc, url, _ = git(root, "remote", "get-url", remote)
     if rc != 0 or not url.strip():
         return None
     local = git(root, "rev-parse", f"refs/heads/{branch}")
-    remote = git(root, "rev-parse", f"refs/remotes/origin/{branch}")
-    if remote[0] != 0:
+    tip = remote_tip(root, branch)
+    if tip[0] != 0:
         return (
-            f"the branch {branch!r} has no ref refs/remotes/origin/{branch}, so "
+            f"the branch {branch!r} has no ref refs/remotes/{remote}/{branch}, so "
             "this checkout has no record that the remote has it; push it before "
-            f"the pull request: git push -u origin {branch}. If it was pushed "
-            f"elsewhere, run git fetch origin first"
+            f"the pull request: git push -u {remote} {branch}. If it was pushed "
+            f"elsewhere, run git fetch {remote} first"
         )
-    if local[1].strip() != remote[1].strip():
+    if local[1].strip() != tip[1].strip():
         return (
-            f"the branch {branch!r} differs from origin/{branch}, so the remote "
+            f"the branch {branch!r} differs from {remote}/{branch}, so the remote "
             "does not have these commits; push it before the pull request: "
-            f"git push origin {branch}"
+            f"git push {remote} {branch}"
         )
     return None
 

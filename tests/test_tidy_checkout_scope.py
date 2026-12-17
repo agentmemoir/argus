@@ -68,3 +68,23 @@ def test_the_preservation_commit_leaves_the_board_checkout_out(
     phase_tree = _git(public, "ls-tree", "-r", "--name-only", "feat/phase-1")
     assert "private-board" not in phase_tree.splitlines(), phase_tree
     assert "note.txt" in phase_tree.splitlines(), phase_tree
+
+
+def test_a_board_file_staged_before_the_preservation_stays_out_of_the_commit(
+    checkouts: tuple[Path, Path],
+) -> None:
+    public, nested = checkouts
+    blob = _git(public, "hash-object", "-w", str(nested / "run-state.txt"))
+    _git(
+        public,
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        f"100644,{blob},private-board/run-state.txt",
+    )
+    result = return_to_integration(public, base="main")
+    assert result["ok"], result
+    phase_tree = _git(public, "ls-tree", "-r", "--name-only", "feat/phase-1")
+    assert "note.txt" in phase_tree.splitlines(), phase_tree
+    assert "private-board/run-state.txt" not in phase_tree.splitlines(), phase_tree
+    assert "private-board/run-state.txt" not in _git(public, "ls-files").splitlines()

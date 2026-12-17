@@ -23,6 +23,16 @@
     "remote": "origin"
   },
 
+  // The coordination board: a git branch holding this project's claims. Required.
+  // It is a checkout of its own, with a Git remote of its own. `make example-check`
+  // gives examples/project/board that checkout.
+  "board": {
+    "repo": "./project/board",
+    "file": "coordination/phases.json",
+    "branch": "claims",
+    "remote": "origin"
+  },
+
   // The pipeline input names that carry the work-item number and file. The
   // example pipeline declares both, so both are named here.
   "number-input": "ticket",
@@ -35,8 +45,9 @@
     // The work-item file globs to consider. Required.
     "include": ["phase-*.md"],
 
-    // Where run state goes. Required. `make example-check` creates it.
-    "runs": "runs",
+    // Where run state goes. Optional: unset, it is `runs` inside the board
+    // checkout. `make example-check` creates it.
+    "runs": "./project/board/runs",
 
     // The folder inside driver.runs holding the driver's own state: the log,
     // the lock, the halt marker, the pid file. Required.

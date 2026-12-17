@@ -62,9 +62,9 @@
     // File names to ignore, matched exactly. Optional.
     "exclude": ["phase-100499.md"],
 
-    // Where run state goes: session logs, the ledger, the receipts. Required
-    // unless "board" is set, and then it defaults to "runs" inside the board
-    // checkout. With a board, it must sit inside that checkout. Run state is
+    // Where run state goes: session logs, the ledger, the receipts. Optional:
+    // unset, it defaults to "runs" inside the board checkout. It must sit inside
+    // that checkout. Run state is
     // committed and pushed only in the checkout that holds this folder, so here
     // it is "history" in the board checkout, and nothing is written into the
     // project.
@@ -150,21 +150,21 @@
     "refresh": 15
   },
 
-  // The coordination board: a git branch holding this project's claims.
-  // Optional as a whole. Omit this object when the project shares no board, and
-  // then no reservation is taken and no claim is written.
+  // The coordination board: a git branch holding this project's claims. Required.
+  // Every tick reserves its work on it, so a configuration without this object
+  // is refused before the first tick.
   "board": {
-    // The checkout the board branch lives in. Required with "board". Relative
-    // here, so it is this file's folder.
+    // The checkout the board branch lives in. Required. Relative here, so it is
+    // this file's folder.
     "repo": ".",
 
-    // The board file's path inside that checkout. Required with "board". An
-    // issue machine also names "issues-file", a second file on the same branch.
+    // The board file's path inside that checkout. Required. An issue machine
+    // also names "issues-file", a second file on the same branch.
     "file": "claims.json",
 
-    // The branch the board lives on, and the remote it is pushed to. Required
-    // with "board". Every machine that reserves a phase has to name the same
-    // branch, because two branches are two boards.
+    // The branch the board lives on, and the remote it is pushed to. Required.
+    // Every machine that reserves a phase has to name the same branch, because
+    // two branches are two boards.
     "branch": "claims",
     "remote": "origin",
 

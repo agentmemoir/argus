@@ -14,7 +14,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from argus.gitsync.git import FETCH_TIMEOUT_S, git, is_git_repo
+from argus.gitsync.git import FETCH_TIMEOUT_S, default_remote, git, is_git_repo
 
 # The most characters of git's own output kept in a failure reason.
 DETAIL_LIMIT = 240
@@ -35,32 +35,32 @@ def _valid_branch(repo: Path, name: str) -> bool:
     return rc == 0
 
 
-def _base_name(repo: Path) -> str | None:
-    rc, out, _ = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    if rc != 0 or not out.startswith("origin/"):
+def _base_name(repo: Path, remote: str) -> str | None:
+    rc, out, _ = git(repo, "symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD")
+    if rc != 0 or not out.startswith(f"{remote}/"):
         return None
-    base = out.removeprefix("origin/")
+    base = out.removeprefix(f"{remote}/")
     return base if _valid_branch(repo, base) else None
 
 
-def read_base(repo: Path) -> str | None:
-    """The base branch named by origin/HEAD. A failed read is repaired once:
-    set origin/HEAD from the remote, then read again."""
-    base = _base_name(repo)
+def read_base(repo: Path, remote: str) -> str | None:
+    """The base branch named by the remote's HEAD. A failed read is repaired once:
+    set that HEAD from the remote, then read again."""
+    base = _base_name(repo, remote)
     if base is None:
         rc, _, _ = git(
-            repo, "remote", "set-head", "origin", "--auto", timeout=FETCH_TIMEOUT_S
+            repo, "remote", "set-head", remote, "--auto", timeout=FETCH_TIMEOUT_S
         )
         if rc == 0:
-            base = _base_name(repo)
+            base = _base_name(repo, remote)
     return base
 
 
-def _recorded_checkout(repo: Path, branch: str) -> str | None:
+def _recorded_checkout(repo: Path, branch: str, remote: str) -> str | None:
     """Why the checkout is not the recorded branch, or None when it is.
 
     A named checkout must be on the branch. A detached checkout must sit at the
-    tip of origin/<branch>, read now.
+    tip of the remote's <branch>, read now.
     """
     rc, here, _ = git(repo, "symbolic-ref", "--short", "-q", "HEAD")
     if rc == 0 and here:
@@ -68,12 +68,12 @@ def _recorded_checkout(repo: Path, branch: str) -> str | None:
             return None
         return f"the checkout is on {here!r}, not {branch!r}"
     _, tip, _ = git(
-        repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}"
+        repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}"
     )
     _, head, _ = git(repo, "rev-parse", "--verify", "--quiet", "HEAD")
     if tip and tip == head:
         return None
-    return f"the detached checkout is not at the tip of origin/{branch}"
+    return f"the detached checkout is not at the tip of {remote}/{branch}"
 
 
 def _failed(result: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -104,30 +104,36 @@ def base_sync(repo: str | Path, branch: str) -> dict[str, Any]:
         return _failed(result, "the checkout is not a git repository")
     if not _valid_branch(path, branch):
         return _failed(result, "the branch name is not a valid branch name")
-    base = read_base(path)
+    remote = default_remote(path)
+    if remote is None:
+        return _failed(
+            result, "the checkout has no default remote to read the base from"
+        )
+    result["remote"] = remote
+    base = read_base(path, remote)
     if base is None:
-        return _failed(result, "the base branch could not be read from origin/HEAD")
+        return _failed(result, f"the base branch could not be read from {remote}/HEAD")
     result["base"] = base
-    rc, _, _ = git(path, "fetch", "origin", timeout=FETCH_TIMEOUT_S)
+    rc, _, _ = git(path, "fetch", remote, timeout=FETCH_TIMEOUT_S)
     if rc != 0:
-        return _failed(result, "git fetch origin failed")
-    why = _recorded_checkout(path, branch)
+        return _failed(result, f"git fetch {remote} failed")
+    why = _recorded_checkout(path, branch, remote)
     if why is not None:
         return _failed(result, why)
-    rc, _, _ = git(path, "merge-base", "--is-ancestor", f"origin/{base}", "HEAD")
+    rc, _, _ = git(path, "merge-base", "--is-ancestor", f"{remote}/{base}", "HEAD")
     if rc == 0:
         return dict(result, state=NO_CONFLICT)
     if rc != 1:
-        return _failed(result, f"origin/{base} could not be read")
+        return _failed(result, f"{remote}/{base} could not be read")
     # merge-tree writes nothing to the checkout: it is the read-only test.
-    rc, _, _ = git(path, "merge-tree", "--write-tree", "HEAD", f"origin/{base}")
+    rc, _, _ = git(path, "merge-tree", "--write-tree", "HEAD", f"{remote}/{base}")
     if rc not in (0, 1):
-        return _failed(result, f"git merge-tree could not test origin/{base}")
-    why = _recorded_checkout(path, branch)  # re-read right before the write
+        return _failed(result, f"git merge-tree could not test {remote}/{base}")
+    why = _recorded_checkout(path, branch, remote)  # re-read right before the write
     if why is not None:
         return _failed(result, why)
     rc, out, err = git(
-        path, "merge", "--no-edit", f"origin/{base}", timeout=FETCH_TIMEOUT_S
+        path, "merge", "--no-edit", f"{remote}/{base}", timeout=FETCH_TIMEOUT_S
     )
     if rc != 0:
         _, unmerged, _ = git(path, "diff", "--name-only", "--diff-filter=U")
@@ -137,16 +143,16 @@ def base_sync(repo: str | Path, branch: str) -> dict[str, Any]:
         applied, _, _ = git(path, "rev-parse", "-q", "--verify", "MERGE_HEAD")
         if applied == 0:
             reason = (
-                f"git applied the merge of origin/{base} but could not create "
+                f"git applied the merge of {remote}/{base} but could not create "
                 "the merge commit"
             )
         else:
-            reason = f"git refused to merge origin/{base} before applying anything"
+            reason = f"git refused to merge {remote}/{base} before applying anything"
         detail = _one_line(err or out)
         return _failed(result, f"{reason}: {detail}" if detail else reason)
     _, head, _ = git(path, "rev-parse", "HEAD")
     rc, _, _ = git(
-        path, "push", "origin", f"HEAD:refs/heads/{branch}", timeout=FETCH_TIMEOUT_S
+        path, "push", remote, f"HEAD:refs/heads/{branch}", timeout=FETCH_TIMEOUT_S
     )
     if rc != 0:
         return _failed(
@@ -163,11 +169,11 @@ def report_lines(result: dict[str, Any]) -> list[str]:
         return [f"base-sync: no conflict with {result['base']}"]
     if state == MERGED:
         return [
-            f"base-sync: merged origin/{result['base']} into {result['branch']} "
+            f"base-sync: merged {result['remote']}/{result['base']} into {result['branch']} "
             f"and pushed; new head {result['head']}"
         ]
     if state == TEXT_CONFLICT:
-        head = f"base-sync: text conflict with origin/{result['base']}; "
+        head = f"base-sync: text conflict with {result['remote']}/{result['base']}; "
         lines = [head + "resolve it, then commit and push"]
         return lines + [f"base-sync: conflicted path {p}" for p in result["conflicted"]]
     return [f"base-sync: failed: {result['reason']}"]

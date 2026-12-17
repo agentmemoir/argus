@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Whether an issue has an Argus pull request, for the driver's run gates."""
 
-import subprocess
 import unicodedata
 from pathlib import Path
 
 from argus.board.files import reservation_file
+from argus.gitsync.git import ConfigError, default_remote, git
 from argus.gitsync.issue_paths import issue_branch
 from argus.gitsync.pr_signal_reply import SECRET_PATTERN
 from argus.issues.client import IssueClient
@@ -47,16 +47,17 @@ def finished_unchecked(repo: Path, number: int) -> bool:
 def _git_text(repo: Path, *args: str) -> str | None:
     """Stdout of one git command in the checkout, or None when it fails or cannot run."""
     try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), *args],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
-    except (OSError, subprocess.SubprocessError):
+        rc, out, _ = git(repo, *args)
+    except ConfigError:
         return None
-    return proc.stdout if proc.returncode == 0 else None
+    return out if rc == 0 else None
+
+
+def _default_remote(repo: Path) -> str | None:
+    try:
+        return default_remote(repo)
+    except ConfigError:
+        return None
 
 
 def checked_no_change_reason(
@@ -74,7 +75,12 @@ def checked_no_change_reason(
         text = (run_dir / NO_CHANGE_FILE).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return ""
-    base = _git_text(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    remote = _default_remote(repo)
+    base = (
+        None
+        if remote is None
+        else _git_text(repo, "symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD")
+    )
     if base is None:
         return ""
     ahead = _git_text(repo, "rev-list", "--count", f"{base.strip()}..{branch}")

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from argus import conventions
 from argus.issues.completed_run import REASON_CAP, checked_no_change_reason
 
 ARGUS = Path(__file__).resolve().parents[1] / "src" / "argus"
@@ -21,6 +22,11 @@ OLD_TEXT = (
     "run for it. Action: remove the claim label to retry."
 )
 REASON = "The flag already exists."
+
+
+@pytest.fixture(autouse=True)
+def git_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conventions, "_settings", {"commands.git": "git"})
 
 
 def _git(cwd: Path, *args: str) -> None:
@@ -84,6 +90,7 @@ def _hold(checkout: Path, run: Path, verdict: str, tmp_path: Path) -> list[str]:
         "PYTHON": sys.executable,
         "ARGUS": str(ARGUS),
         "REPO": str(checkout),
+        "CMD_GIT": "git",
     }
     subprocess.run(["bash", "-c", script], env=env, check=True, capture_output=True)
     return notes.read_text(encoding="utf-8").splitlines() if notes.exists() else []

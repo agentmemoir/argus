@@ -48,14 +48,8 @@ def run_base_sync() -> bool:
     Exit 0 means no conflict or a clean merge that was pushed. Exit 3 means a
     text conflict is left in progress, and that is not a pass.
     """
-    head = subprocess.run(
-        ["git", "symbolic-ref", "--short", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    branch = head.stdout.strip()
-    if head.returncode != 0 or not branch:
+    rc, branch = git_out("symbolic-ref", "--short", "HEAD")
+    if rc != 0 or not branch:
         print("base-sync: no branch is checked out, so nothing was merged")
         return False
     proc = subprocess.run(
@@ -71,10 +65,49 @@ def run_base_sync() -> bool:
 NO_CHANGE_FILE = "no-change.txt"
 
 
+def git_binary() -> str:
+    """The git command the driver's configuration names, passed as ARGUS_GIT."""
+    return os.environ.get("ARGUS_GIT", "git")
+
+
 def git_out(*args: str) -> tuple[int, str]:
-    """Run one git command; return its exit code and its trimmed stdout."""
-    proc = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+    """Run one git command; return its exit code and its trimmed stdout.
+
+    A git that cannot run exits 1 with no output, so the check refuses.
+    """
+    try:
+        proc = subprocess.run(
+            [git_binary(), *args], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return 1, ""
     return proc.returncode, proc.stdout.strip()
+
+
+def default_remote() -> str | None:
+    """The remote this checkout fetches from by default, chosen as argus chooses it.
+
+    The checked-out branch's upstream remote comes first, then origin, then the
+    only remote. Several remotes with none of those give no answer.
+    """
+    rc, up = git_out(
+        "rev-parse", "-q", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"
+    )
+    if rc == 0 and up:
+        return up.split("/", 1)[0]
+    rc, out = git_out("remote")
+    names = out.split() if rc == 0 else []
+    if "origin" in names:
+        return "origin"
+    return names[0] if len(names) == 1 else None
+
+
+def default_remote_head() -> tuple[int, str]:
+    """The default remote's HEAD branch, as "<remote>/<branch>"."""
+    remote = default_remote()
+    if remote is None:
+        return 1, ""
+    return git_out("symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD")
 
 
 def no_change_verified() -> bool:
@@ -82,7 +115,7 @@ def no_change_verified() -> bool:
 
     The agent's claim is not trusted. This reads the commit count and the tree.
     """
-    rc, base = git_out("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    rc, base = default_remote_head()
     if rc != 0 or not base:
         print("no-change: the base branch is unknown, so the ending is refused")
         return False

@@ -146,11 +146,13 @@ issue_completed_hold() {   # <number> <rel>
 # The agent's reason for a no-change ending, or nothing. The check runs in code here,
 # so the outcome file alone never changes the notice.
 issue_no_change_reason() {   # <number> <task file name> <run folder>
-  "$PYTHON" - "$ARGUS" "$REPO" "$1" "$2" "$3" <<'PY'
+  "$PYTHON" - "$ARGUS" "$REPO" "$1" "$2" "$3" "$CMD_GIT" <<'PY'
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import _bootstrap
+from argus import conventions
+conventions.configure({"commands.git": sys.argv[6]})
 from argus.issues.completed_run import checked_no_change_reason
 print(checked_no_change_reason(
     Path(sys.argv[2]), Path(sys.argv[5]), int(sys.argv[3]), sys.argv[4]

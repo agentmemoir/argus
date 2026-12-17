@@ -56,7 +56,7 @@ NO_REASON_NOTICE = (
     "new run for it. Action: remove the claim label to retry."
 )
 SETUP = """
-PYTHON="$TEST_PYTHON"; ARGUS="$TEST_DRIVER/.."; REPO="$TEST_REPO"
+PYTHON="$TEST_PYTHON"; ARGUS="$TEST_DRIVER/.."; REPO="$TEST_REPO"; CMD_GIT=git
 RUN_DIR="$TEST_STATE"; LOG="$TEST_STATE/driver.log"
 ARGUS_CONFIG_ARGS=(--config "$TEST_CONFIG"); BOARD_KIND_ARGS=(); GITSYNC_KIND_ARGS=()
 WORK_SOURCE=issues; WORK_SOURCE_FLAGS=(--source issues)

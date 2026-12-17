@@ -30,10 +30,10 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from argus import conventions  # noqa: E402
+from argus.gitsync.git import ConfigError, git  # noqa: E402
 from argus.prerun_hook import main as prerun_main  # noqa: E402
 
 INSTALL_TIMEOUT_S = 600
-GIT_TIMEOUT_S = 60
 ACTION = (
     "action: set commands.hooks-install to the argument list that installs this "
     "project's git hooks, then run --check again"
@@ -61,19 +61,15 @@ def first_line(text: str) -> str:
 
 
 def hooks_folder(repo: Path) -> Path | None:
-    """The folder git reads hooks from for this checkout, honouring core.hooksPath."""
-    done = subprocess.run(  # noqa: S603 - a fixed argument list
-        ["git", "-C", str(repo), "rev-parse", "--git-path", "hooks"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        stdin=subprocess.DEVNULL,
-        timeout=GIT_TIMEOUT_S,
-        check=False,
-    )
-    if done.returncode != 0 or not done.stdout.strip():
+    """The folder git reads hooks from for this checkout, honouring core.hooksPath.
+
+    Raises:
+        ConfigError: The configured git command cannot run.
+    """
+    rc, out, _ = git(repo, "rev-parse", "--git-path", "hooks")
+    if rc != 0 or not out:
         return None
-    path = Path(done.stdout.strip())
+    path = Path(out)
     return path if path.is_absolute() else repo / path
 
 
@@ -101,7 +97,14 @@ def ensure_hooks(
             "commands.hooks-install is not set, so Argus cannot install the hooks. "
             f"{ACTION}. {CHECK}. Refusal: {refusal}"
         )
-    hooks = hooks_folder(repo)
+    try:
+        hooks = hooks_folder(repo)
+    except ConfigError as exc:
+        return 1, (
+            "Needs You. Argus cannot run the configured git to find the hooks folder "
+            f"({exc}). Action: set commands.git to a working git, then run --check "
+            f"again. {CHECK}."
+        )
     backup = back_up(hooks, run_dir)
     done = subprocess.run(  # noqa: S603 - the argument list from configuration
         install,
