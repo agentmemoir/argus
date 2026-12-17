@@ -43,6 +43,7 @@ _drive_real_selection() {
   if [ "$sync_rc" -ne 0 ] \
       || grep -q '"warning"' "$RUN_DIR/coordination-sync.json" 2>/dev/null; then
     log "coordination checkout sync failed; keeping the claim, the next tick retries (see $RUN_DIR/coordination-sync.json)"
+    { _DRIVE_RC=1; return 0; }
   fi
   return 0
 }
