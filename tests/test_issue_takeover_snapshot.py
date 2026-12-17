@@ -16,11 +16,15 @@ from test_issue_publication_fixture import (
 NUMBER = 100002
 
 
+def _no_config_file(*_args: object, **_kwargs: object) -> None:
+    return None
+
+
 def test_takeover_moves_the_snapshot_to_the_new_reservation(
     publication: Publication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The fixture's settings stand in for a config file, as in the scan tests.
-    monkeypatch.setattr(conventions, "configure_from_file", lambda *_a, **_k: None)
+    monkeypatch.setattr(conventions, "configure_from_file", _no_config_file)
     old, task = publication.claim(NUMBER)
 
     code = main(
