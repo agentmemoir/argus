@@ -156,24 +156,22 @@ def _merge_gate_checks(base: Path) -> list[tuple[str, object, str]]:
             )
         )
 
-        # 2. The phase is recorded published once commit, push, and pull request
-        #    succeed. No merge is required and no commit-id or receipt check
-        #    gates it.
+        # 2. An unmerged phase is not recorded published: the pull request is
+        #    open and nothing is proven.
         res2 = mark_phase_published(pub, 100446)
         results.append(
             (
-                "completion is recorded without requiring a merge",
+                "an unmerged phase is not recorded as completed",
                 res2["ok"]
-                and res2.get("action") == "marked-published"
+                and res2.get("action") == "not-merged"
                 and cast("dict[str, Any]", phase_receipt(pub, 100446)).get("state")
-                == "published",
+                == "awaiting_review",
                 f"action={res2.get('action')} receipt={phase_receipt(pub, 100446)}",
             )
         )
 
-        # 3. A human merges, then the same call is a no-op: the phase was
-        #    already recorded and nothing moves it. Merged into the integration
-        #    branch the receipt recorded.
+        # 3. A human merges. The merge is proven by the pull request's own commit
+        #    on the integration branch, and the receipt is then recorded.
         for repo in (pub, nested):
             merge_into = integration_branch(repo)
             git(repo, "checkout", "-q", merge_into)
@@ -184,9 +182,9 @@ def _merge_gate_checks(base: Path) -> list[tuple[str, object, str]]:
         published = cast("dict[str, Any]", phase_receipt(pub, 100446))
         results.append(
             (
-                "recording an already-published phase is a no-op",
+                "a merged phase is recorded published with its merge proof",
                 res3["ok"]
-                and res3["action"] == "already-published"
+                and res3["action"] == "marked-published"
                 and published.get("state") == "published"
                 and awaiting_review(pub, 100446) is None,
                 f"action={res3.get('action')} state={published.get('state')}",

@@ -215,18 +215,18 @@ def _sequencing_merge_checks(
     git(nested, "merge", "-q", "--no-edit", branch_a)
     git(nested, "push", "-q", "origin", private_integration)
 
-    # The phase is recorded published once its commit, push, and pull request
-    # succeeded. No merge is required and no commit-id or receipt check gates it.
-    marked = mark_phase_published(pub, 100451)
+    # The phase is recorded published once GitHub reports its merge. The squash
+    # is only in the integration branch's content, which is not a proof.
+    with _StubGH(_gh_says("MERGED")):
+        marked = mark_phase_published(pub, 100451)
     published = cast("dict[str, Any]", phase_receipt(pub, 100451))
     results.append(
         (
-            "a phase is recorded published without requiring a merge",
+            "a squash-merged phase is recorded published once GitHub reports the merge",
             marked["ok"]
             and marked.get("action") == "marked-published"
             and published.get("state") == "published"
-            and published.get("merge_confirmed_by")
-            == {"public": "recorded", "private": "recorded"},
+            and published.get("merge_confirmed_by") == {"public": "github"},
             f"ok={marked.get('ok')} action={marked.get('action')} "
             f"receipt={published.get('merge_confirmed_by')}",
         )
@@ -253,10 +253,10 @@ def _sequencing_merge_checks(
     offsite_receipt = cast("dict[str, Any]", phase_receipt(pub2, 100452))
     results.append(
         (
-            "a phase publishes the same way when GitHub cannot be asked",
+            "a phase whose merge GitHub cannot confirm is not recorded published",
             offsite["ok"]
-            and offsite.get("action") == "marked-published"
-            and offsite_receipt.get("state") == "published",
+            and offsite.get("action") == "not-merged"
+            and offsite_receipt.get("state") == "awaiting_review",
             f"ok={offsite.get('ok')} action={offsite.get('action')} "
             f"state={offsite_receipt.get('state')}",
         )

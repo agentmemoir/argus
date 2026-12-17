@@ -18,7 +18,9 @@ from argus.gitsync.review import open_predecessor
 from argus.gitsync.selftest_fixture import (
     BOARD_REL,
     _configure_self_test,
+    _gh_says,
     _init_remote,
+    _StubGH,
 )
 from argus.gitsync.selftest_gate_fixture import _checks, _listing, _RoutedGH
 from argus.gitsync.selftest_publish import _publish_fixture
@@ -234,7 +236,8 @@ def _group_publication_check(base: Path) -> tuple[bool, str]:
                 )
         # A merged member must not take the checkout off the group branch: the
         # members that have not run yet still need it.
-        half = mode_published(pub, 100020)
+        with _StubGH(_gh_says("MERGED")):
+            half = mode_published(pub, 100020)
         if half.get("state") != "PUBLISHED-GROUP-PENDING":
             return False, (
                 "a half-published group did not leave the checkout "
@@ -244,7 +247,8 @@ def _group_publication_check(base: Path) -> tuple[bool, str]:
             return False, (
                 f"the checkout left the group branch for {current_branch(pub)}"
             )
-        done = mode_published(pub, 100030)
+        with _StubGH(_gh_says("MERGED")):
+            done = mode_published(pub, 100030)
         if done.get("state") != "PUBLISHED":
             return (
                 False,

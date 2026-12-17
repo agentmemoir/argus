@@ -1,0 +1,1 @@
+The docs describe what tidy does with a dirty phase checkout: it preserves the work in a scoped commit on the phase branch before switching, as the code already did. ([#384](https://github.com/agentmemoir/argus/issues/384))

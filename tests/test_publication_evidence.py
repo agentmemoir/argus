@@ -3,14 +3,23 @@
 """A receipt needs every pushed head and a pull request before it is published."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+import argus.gitsync.review as review
 from argus import conventions
 from argus.gitsync.git import ConfigError
 from argus.gitsync.group_publication import _write_publication_receipt
 from argus.gitsync.publish import mark_phase_published
+
+
+def _github_says(state: str) -> Callable[..., tuple[str, str]]:
+    def answer(*_args: object) -> tuple[str, str]:
+        return state, f"state {state.upper()}"
+
+    return answer
 
 
 def _receipt(tmp_path: Path, **fields: object) -> Path:
@@ -38,7 +47,13 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         conventions,
         "_settings",
-        {"repo-root": tmp_path, "driver.runs": tmp_path / "runs", "pipeline": None},
+        {
+            "repo-root": tmp_path,
+            "driver.runs": tmp_path / "runs",
+            "pipeline": None,
+            "commands.git": "git",
+            "commands.gh": "gh",
+        },
     )
 
 
@@ -113,3 +128,27 @@ def test_the_receipt_writer_refuses_no_pull_request(
     ]
     with pytest.raises(ConfigError):
         _write_publication_receipt(tmp_path, 1, _reservation(), results)
+
+
+def test_an_open_pull_request_is_not_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pull request GitHub reports open is not a merge (issue #383)."""
+    path = _receipt(tmp_path)
+    monkeypatch.setattr(review, "gh_pull_request_state", _github_says("open"))
+    result = mark_phase_published(tmp_path, 1)
+    assert result["ok"], result
+    assert result["action"] == "not-merged", result
+    assert json.loads(path.read_text())["state"] == "awaiting_review"
+
+
+def test_a_merged_pull_request_is_published_with_its_proof(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _receipt(tmp_path)
+    monkeypatch.setattr(review, "gh_pull_request_state", _github_says("merged"))
+    result = mark_phase_published(tmp_path, 1)
+    assert result["action"] == "marked-published", result
+    data = json.loads(path.read_text())
+    assert data["state"] == "published"
+    assert data["merge_confirmed_by"] == {"public": "github"}

@@ -230,6 +230,16 @@ def mode_published(root: str | Path, phase: int | str) -> dict[str, Any]:
             "repos": [marked],
             "summary": summarize([marked], "published"),
         }
+    if marked.get("action") == "not-merged":
+        # The merge is not proven yet. The phase keeps waiting, nothing is written,
+        # and the checkout does not move; the next tick asks again.
+        return {
+            "ok": True,
+            "mode": "published",
+            "state": "WAITING",
+            "repos": [marked],
+            "summary": summarize([marked], "published"),
+        }
     if not marked["ok"]:
         return {
             "ok": False,
@@ -287,8 +297,8 @@ def mode_tidy(root: str | Path, phase: int | str | None = None) -> dict[str, Any
     ``phase`` is optional because tidy has two callers. The pre-selection call
     in ``lib-driver-select.sh`` runs before a phase is selected, so it has no
     phase to name and stays unfenced; it is read-only checking in the sense that
-    matters, because it refuses a dirty tree rather than moving a checkout that
-    would lose work. The call from ``_drive_cut_branch`` knows the phase and
+    matters: it preserves a dirty tree in a scoped commit before moving a
+    checkout, so a move never loses work. The call from ``_drive_cut_branch`` knows the phase and
     passes it, and then the board fence is read before either checkout moves: a
     phase branch this machine no longer owns must not be cut away under an owner
     that still needs it.

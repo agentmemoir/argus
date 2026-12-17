@@ -46,13 +46,13 @@ def test_a_fence_refusal_at_the_resume_branch_cut_stops_the_resume(
     assert not events.exists() or "continuing on" not in events.read_text()
 
 
-def test_a_resume_branch_failure_that_is_not_a_fence_stays_a_repair(
+def test_a_resume_branch_failure_that_is_not_a_fence_never_launches(
     tmp_path: Path,
 ) -> None:
     out = '{"ok": false, "mode": "branch", "state": "BLOCKED"}'
     output = shell(tmp_path, f"BRANCH_OUT='{out}'; BRANCH_RC=1\n" + RESUME_BRANCH)
-    assert "rc=0 refusal=\n" in output
-    assert "continuing on" in (tmp_path / "events").read_text()
+    assert "rc=1 refusal=could not put phase" in output, output
+    assert "continuing on" not in (tmp_path / "events").read_text()
 
 
 def test_an_issue_resume_branch_failure_halts_as_a_launch_fault(

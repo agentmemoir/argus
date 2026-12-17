@@ -56,13 +56,17 @@ def ensure_phase_branch(
     requested ``branch`` instead reads the same for both checkouts, so a pair
     that was branched the wrong way round still looked like a correct launch.
 
+    A cut that does not land is blocked, never continued. A caller that launched
+    on the checked-out branch would put the phase's work where no review reads
+    it, so the next tick retries the cut and launches nothing meanwhile.
+
     Returns a result dict; ok is the success flag.
     """
     repo = Path(repo).resolve()
     base = base or integration_branch(repo)
     info: dict[str, Any] = {"repo": str(repo), "branch": branch, "base": base}
     if not is_git_repo(repo):
-        return degraded(
+        return blocked(
             info, "not a git working tree; the branch step is retried next tick"
         )
     # Recorded up front so every return below, blocked ones included, reports
@@ -106,7 +110,7 @@ def ensure_phase_branch(
     if why or not remote:
         rc_r, remote, _ = git(repo, "config", "--get", f"branch.{base}.remote")
         if rc_r != 0 or not remote:
-            return degraded(
+            return blocked(
                 info,
                 (why or "no remote is configured")
                 + "; the branch cut is retried when the remote returns",
@@ -116,7 +120,7 @@ def ensure_phase_branch(
     # branch", which is what the reverse order would say.
     rc, _, err = git(repo, "rev-parse", "--verify", base)
     if rc != 0:
-        return degraded(
+        return blocked(
             info,
             f"base branch {base!r} does not exist; the branch cut is retried next tick",
         )
@@ -145,7 +149,7 @@ def ensure_phase_branch(
         # can be joined.
         rc, out, err = git(repo, "checkout", branch)
         if rc != 0:
-            return degraded(
+            return blocked(
                 info,
                 f"could not check out {branch!r}: {err or out}; the next tick retries",
             )
@@ -159,7 +163,7 @@ def ensure_phase_branch(
         )
     rc, out, err = git(repo, "checkout", "-b", branch, base)
     if rc != 0:
-        return degraded(
+        return blocked(
             info,
             f"could not create {branch!r}: {err or out}; the next tick retries",
         )
@@ -170,7 +174,7 @@ def ensure_phase_branch(
     # so it publishes no unreviewed work.
     rc, out, err = git(repo, "push", "-q", "-u", remote, branch)
     if rc != 0:
-        return degraded(
+        return blocked(
             info,
             f"could not publish {branch!r} to {remote}: {err or out}; "
             "the phase continues on it and the next tick retries the push",

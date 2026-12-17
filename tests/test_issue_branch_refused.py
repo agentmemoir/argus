@@ -137,11 +137,24 @@ def test_the_third_branch_cut_failure_sends_one_notice(tmp_path: Path) -> None:
     assert "could not put it on its own branch" in events, events
 
 
-def test_a_phase_branch_cut_failure_keeps_the_repair_path(tmp_path: Path) -> None:
+def test_a_phase_branch_cut_failure_never_launches(tmp_path: Path) -> None:
+    """A phase whose cut does not land runs on no branch but its own (issue #382)."""
     events, calls = cut_branch(tmp_path, "phase", released=True)
-    assert calls.split() == ["branch", "resync"], calls
-    assert "drive_rc=\n" in events, events
-    assert "release=" not in events and "notify=" not in events, events
+    assert calls.split() == ["branch"], calls
+    assert "drive_rc=1" in events, events
+    assert "continuing on" not in events, events
+    assert "release=" not in events, events
+
+
+def test_a_phase_branch_refusal_notifies_on_the_third_attempt(tmp_path: Path) -> None:
+    first, _ = cut_branch(tmp_path, "phase", released=True)
+    second, _ = cut_branch(tmp_path, "phase", released=True)
+    assert "notify=" not in first and "notify=" not in second, second
+    third, calls = cut_branch(tmp_path, "phase", released=True)
+    assert calls.split() == ["branch"] * 3, calls
+    assert third.count("notify=branch-refused") == 1, third
+    fourth, _ = cut_branch(tmp_path, "phase", released=True)
+    assert fourth.count("notify=branch-refused") == 1, fourth
 
 
 @pytest.mark.parametrize("kind", ["phase", "issue"])

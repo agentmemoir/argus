@@ -119,6 +119,8 @@ def mode_branch(
         "repos": made,
         "summary": summarize(made, "branch"),
     }
+    if not ok:
+        out["state"] = "BLOCKED"
     if warnings:
         out["warnings"] = warnings
     if ok and predecessor and out["base"] == predecessor["branch"]:
