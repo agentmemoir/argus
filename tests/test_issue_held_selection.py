@@ -19,10 +19,12 @@ from typing import Any
 import pytest
 
 from argus import conventions
-from argus.board.reservations import ReservationCooldown
+from argus.board.files import reservation_file
+from argus.board.reservations import CoordinationError, ReservationCooldown
 from argus.issues import claims
 from argus.issues.completed_run import NO_CHANGE_FILE
 from argus.issues.source import IssuesSource
+from argus.issues.transport import IssuesUnavailable
 from issues_fixture import Board, fake_gh, fixture_update, issue, settings
 from no_change_fixture import NO_REASON_NOTICE, Case
 from no_change_fixture import case as case  # noqa: F401
@@ -251,3 +253,37 @@ def test_a_failed_snapshot_write_releases_the_new_claim(
     with pytest.raises(OSError, match="disk full"):
         IssuesSource(repo).select()
     assert board.released == ["100001"] and board.records == {}
+
+
+def test_a_disk_failure_writing_the_snapshot_releases_the_claim(
+    repo: Path, board: Board, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given the board grants the claim and the disk refuses the snapshot file, when
+    # selection runs, then the write fails as an unavailable issue and the claim is
+    # released. The failure is the real one raised by the snapshot writer.
+    class NoDisk:
+        @staticmethod
+        def NamedTemporaryFile(**_kwargs: object) -> None:
+            raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("argus.issues.task.tempfile", NoDisk)
+    fixture_update(repo, rows=[issue(100001, labels=ELIGIBLE)])
+    with pytest.raises(IssuesUnavailable):
+        IssuesSource(repo).select()
+    assert board.released == ["100001"] and board.records == {}
+
+
+def test_a_token_whose_snapshot_manifest_fails_is_removed_and_released(
+    repo: Path, board: Board, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given the board grants the claim and the manifest write fails, when selection
+    # runs, then no token is left without its snapshot and the claim is released.
+    def fail(_path: Path, _text: str) -> None:
+        raise IssuesUnavailable("task_write", "could not save issue snapshot")
+
+    monkeypatch.setattr("argus.issues.claims.write", fail)
+    fixture_update(repo, rows=[issue(100001, labels=ELIGIBLE)])
+    with pytest.raises(CoordinationError):
+        IssuesSource(repo).select()
+    assert board.released == ["100001"] and board.records == {}
+    assert not reservation_file(repo, 100001, kind="issue").exists()

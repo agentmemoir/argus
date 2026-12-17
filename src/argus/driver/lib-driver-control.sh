@@ -131,6 +131,14 @@ release() {
     log "release: no live phase window${number:+ for ${work_kind:-phase} $number}"
   fi
   wait_phase_window_gone
+  # A window still running after Ctrl-C and the wait is not released: its process
+  # may still edit the phase, and another machine could take the group.
+  if tmux_phase_window_alive; then
+    log "release: the phase window is still running after Ctrl-C${number:+ for ${work_kind:-phase} $number}; no checkpoint, no release"
+    rm -f "$RELEASE"
+    exec 9>&- || true
+    return 1
+  fi
   # Partial work first, so the next owner resumes instead of starting over. A
   # failure is logged, never a halt. gitsync_clean lands the private run state;
   # the checkpoint lands the public checkout's unfinished work on the branch the

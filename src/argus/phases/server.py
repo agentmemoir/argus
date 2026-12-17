@@ -10,6 +10,7 @@ from argus.board.reservations import (
     CoordinationError,
     CoordinationUnavailable,
     ReservationConflict,
+    ReservationCooldown,
     ReservationStore,
     reservation_file,
     save_reservation_file,
@@ -219,7 +220,10 @@ def select_server_phase(
                 continue
             if status in {"claimed", "running", "paused", "blocked"}:
                 return finish(held_answer())
-            return finish(held_answer("explicit operator takeover is required"))
+            # An expired claim goes on to the reservation below, which refuses it
+            # while its cooldown runs.
+            if status != "expired":
+                return finish(held_answer("explicit operator takeover is required"))
         if done:
             continue
         if ended:
@@ -261,7 +265,7 @@ def select_server_phase(
             return finish(result)
         try:
             record = store.reserve(number, machine_id, run_id=f"phase-{key}")
-        except ReservationConflict as exc:
+        except (ReservationConflict, ReservationCooldown) as exc:
             # The push race lost.  Read the winner rather than attempting an
             # overwrite or silently selecting a later phase.
             latest, _latest_commit = store.read()
