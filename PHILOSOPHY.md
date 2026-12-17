@@ -326,6 +326,10 @@ This document carries a version and a date. A belief changes only through a reco
 
 A change that weakens a belief needs the operator's explicit word. A definition or a worked example does not.
 
+## Decisions
+
+Decision (2026-12-17): a checkpoint hands off tracked modifications only. Belief served: 4, "Never buy quiet with a wrong action", and hard line 4, "It never leaves state that traps the next run". Evidence: #431 (the release checkpoint committed every untracked file the checkout held) and #433 (the issue checkpoint did the same). Changed: the release checkpoint and the issue checkpoint stage unstaged edits of tracked files only. Unstaged deletions and untracked files stay in the checkout and are named in `left_untracked`. Changes the caller already staged go with the commit, as staged.
+
 ## The test
 
 A design is sound only if a tired operator, alone, on a fresh machine, can do these things, and so can an agent that receives the same message:

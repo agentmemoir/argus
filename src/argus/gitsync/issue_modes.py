@@ -12,6 +12,7 @@ from argus.board.reservations import (
     ReservationStore,
 )
 from argus.gitsync.branch import branch_phase_checkouts
+from argus.gitsync.checkpoint_stage import stage_tracked_changes
 from argus.gitsync.git import (
     ConfigError,
     blocked,
@@ -28,7 +29,6 @@ from argus.gitsync.issue_paths import (
     issue_number,
     issue_scope,
     load_issue_reservation,
-    private_layout,
 )
 from argus.gitsync.issue_runstate import mode_issue_clean
 from argus.gitsync.issue_tidy import mode_issue_tidy
@@ -105,7 +105,6 @@ def mode_issue_checkpoint(
     state, never a warning.
     """
     root = Path(root).resolve()
-    private, _tasks = private_layout(root)
     branch = current_branch(root)
     if number is not None and not branch.startswith(f"issue/{issue_number(number)}-"):
         return {"repo": str(root), "ok": True, "action": "not-the-run-branch"}
@@ -121,14 +120,8 @@ def mode_issue_checkpoint(
     if owned is None:
         return degraded({"repo": str(root)}, "checkpoint needs an issue branch")
     branch, store, reservation = owned
-    args = ["add", "-A", "--", "."]
-    # git refuses a pathspec that names an ignored tree, so the exclude is
-    # added only when no ignore rule already keeps the private checkout out.
-    if private.is_relative_to(root):
-        inner = private.relative_to(root).as_posix()
-        if git(root, "check-ignore", "-q", "--", inner)[0] != 0:
-            args.append(f":(exclude,literal){inner}")
-    rc, out, err = git(root, *args)
+    rc, held = stage_tracked_changes(root)
+    out = err = ""
     if rc == 0:
         rc, staged, err = git(root, "diff", "--cached", "--name-only")
         if rc == 0 and staged:
@@ -150,7 +143,7 @@ def mode_issue_checkpoint(
             state="PUSH_FAILED",
             error=f"could not push {branch}: {'; '.join(pushed['blockers'])}",
         )
-    return pushed
+    return dict(pushed, left_untracked=held)
 
 
 def mode_issue_open_pr(

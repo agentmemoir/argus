@@ -67,7 +67,7 @@ def test_nothing_staged_pushes_without_a_commit(
 
 def test_staged_work_is_committed_and_pushed(tmp_path: Path) -> None:
     pub = _phase_clone(tmp_path)
-    (pub / "unfinished.txt").write_text("half a phase\n", encoding="utf-8")
+    (pub / "a.txt").write_text("half a phase\n", encoding="utf-8")
     result = mode_checkpoint(pub)
     assert result["ok"] is True
     assert result["action"] == "committed-and-pushed"
@@ -148,3 +148,42 @@ def test_root_scope_checkpoint_skips_an_ignored_tree(tmp_path: Path) -> None:
     assert result["action"] == "committed-and-pushed"
     assert mode_clean.git(pub, "log", "-1", "--format=%s")[1].startswith("wip:")
     assert mode_clean.git(pub, "status", "--porcelain")[1] == ""
+
+
+def test_checkpoint_without_paths_hands_off_tracked_changes_only(
+    tmp_path: Path,
+) -> None:
+    # Issue #431: a checkpoint without --paths must not commit an untracked file.
+    pub = _phase_clone(tmp_path)
+    (pub / "a.txt").write_text("edited\n", encoding="utf-8")
+    (pub / "untracked.txt").write_text("not ready\n", encoding="utf-8")
+    result = mode_checkpoint(pub)
+    assert result["ok"] is True
+    assert result["action"] == "committed-and-pushed"
+    committed = mode_clean.git(pub, "show", "--name-only", "--format=", "HEAD")[1]
+    assert committed.split() == ["a.txt"]
+    assert result["left_untracked"] == ["untracked.txt"]
+    assert mode_clean.git(pub, "status", "--porcelain")[1] == "?? untracked.txt"
+
+
+def test_checkpoint_holds_back_an_unstaged_deletion(tmp_path: Path) -> None:
+    # Issue #431: a deletion handed off without its replacement would remove a file from the branch.
+    pub = _phase_clone(tmp_path)
+    (pub / "a.txt").unlink()
+    result = mode_checkpoint(pub)
+    assert result["ok"] is True
+    assert result["action"] == "nothing-to-push"
+    assert result["left_untracked"] == ["a.txt"]
+    assert mode_clean.git(pub, "diff", "--cached", "--name-only")[1] == ""
+
+
+def test_checkpoint_keeps_caller_staged_changes_in_the_commit(tmp_path: Path) -> None:
+    # Changes the caller already staged go with the commit, as staged.
+    pub = _phase_clone(tmp_path)
+    (pub / "staged.txt").write_text("staged by the caller\n", encoding="utf-8")
+    assert mode_clean.git(pub, "add", "staged.txt")[0] == 0
+    result = mode_checkpoint(pub)
+    assert result["action"] == "committed-and-pushed"
+    committed = mode_clean.git(pub, "show", "--name-only", "--format=", "HEAD")[1]
+    assert committed.split() == ["staged.txt"]
+    assert result["left_untracked"] == []

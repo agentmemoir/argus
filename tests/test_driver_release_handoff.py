@@ -28,7 +28,11 @@ def _prepare(fixture: DriverPublication) -> Path:
     run = fixture.private / "runs" / f"phase-{NUMBER}"
     run.mkdir()
     (run / "run.json").write_text('{"state":"running"}\n')
-    (fixture.root / "unfinished.txt").write_text("partial work\n")
+    # Issue #431: only tracked modifications are handed off, so the partial work is one.
+    (fixture.root / "tracked.txt").write_text("base\n")
+    assert git(fixture.root, "add", "tracked.txt")[0] == 0
+    assert git(fixture.root, "commit", "-qm", "track tracked.txt")[0] == 0
+    (fixture.root / "tracked.txt").write_text("partial work\n")
     return run
 
 
@@ -46,7 +50,7 @@ def test_release_refreshes_the_proved_claim_before_checkpoint(
     result = fixture.tick("--release")
 
     assert result.returncode == 0, result.stderr
-    assert git(fixture.root, "show", f"origin/{fixture.branch}:unfinished.txt")[1] == (
+    assert git(fixture.root, "show", f"origin/{fixture.branch}:tracked.txt")[1] == (
         "partial work"
     )
     assert str(NUMBER) not in ReservationStore(fixture.root).read()[0]["phases"]
@@ -66,5 +70,5 @@ def test_release_keeps_claim_when_the_phase_fence_cannot_be_saved(
     assert result.returncode != 0
     assert ReservationStore(fixture.root).read() == before
     assert (fixture.state / "claim").is_file()
-    assert (fixture.root / "unfinished.txt").is_file()
+    assert (fixture.root / "tracked.txt").is_file()
     assert not (fixture.state / "release-checkpoint.json").exists()

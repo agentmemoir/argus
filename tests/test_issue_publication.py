@@ -222,6 +222,7 @@ def test_issue_checkpoint_excludes_private_data_without_an_ignore_rule(
     branch = mode_issue_branch(publication.root, 1234567, task)["branch"]
     (publication.root / ".git" / "info" / "exclude").write_text("", encoding="utf-8")
     (publication.root / "code.txt").write_text("partial fix\n", encoding="utf-8")
+    assert git(publication.root, "add", "code.txt")[0] == 0
     result = mode_issue_checkpoint(publication.root)
     assert result["ok"], result
     assert git(publication.root, "ls-files", "--", "vault")[1] == ""
