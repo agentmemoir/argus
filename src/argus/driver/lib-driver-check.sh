@@ -39,7 +39,9 @@ check() {
     elif [ -f "$cmd" ] && [ -x "$cmd" ]; then
       echo "$label: $cmd"
     else
-      echo "$label: MISSING (from '$cmd')"; [ "$label" = hermes ] || warned=1
+      echo "$label: MISSING (from '$cmd')"
+      # hermes sends the notices, so it is needed only when notifications are on.
+      if [ "$label" != hermes ] || { [ "${NOTIFY_DISABLED:-0}" != 1 ] && [ -n "${PROFILE:-}" ]; }; then warned=1; fi
     fi
   done
   "$PYTHON" "$ARGUS/gitsync/git_version.py" "$CMD_GIT" || warned=1
@@ -134,6 +136,9 @@ check() {
   elif [ -f "$HALT_RECORD" ] && halt_record_read "$HALT_RECORD"; then
     echo "halt record: phase $HALT_REC_PHASE (state ${HALT_REC_STATE:-unknown}); the next tick resumes it"
   fi
+  # The bundled self-tests run for every work source, before either branch returns.
+  "$PYTHON" "$ARGUS/select/next_phase.py" --self-test || warned=1
+  "$PYTHON" "$ARGUS/board/reservations.py" self-test || warned=1
   if [ "${WORK_SOURCE:-phases}" = issues ]; then
     for var in BOARD_ISSUES_FILE MACHINE_SETTINGS_FILE ISSUES_REPO ISSUES_PREFERENCE \
         ISSUES_CATEGORY ISSUES_SEARCH ISSUES_TASK_DIR ISSUES_CODEOWNERS_FILE \
@@ -177,11 +182,20 @@ check() {
     phases_dir_is_local \
       || { echo "phases dir: WARNING outside this checkout, so its phases cannot be launched here"; warned=1; }
   fi
+  # The first tick refuses for the reasons work_preflight names (an invalid pipeline
+  # template, a missing glide, an unreadable phases folder). The report names them
+  # here, so a bad setup is seen before the first tick.
+  if ! work_preflight; then
+    echo "phase preflight: REFUSED ($PREFLIGHT_REASON)"
+    return 1
+  fi
   # The configured work-source command line, actually run. A source name nothing
   # recognises and a folder that cannot be read both stop the selector with exit
   # 2 and the reason on stderr, and refusing to launch for either is the
   # behaviour this report exists to confirm. Exit 0 (an item to run) and 1
-  # (nothing left to run) are both healthy; only the refusal is not.
+  # (nothing left to run) are both healthy; only the refusal is not. Exit 1 is healthy
+  # only with no output: the nothing-left result prints none, so output with exit 1 is
+  # a crash that Python reports as exit 1.
   #
   # Reporting the refusal is not enough on its own, so a refusal is also the
   # exit code. Printing "work source: no-such-soyrce" and exiting 0 reads as a
@@ -189,9 +203,13 @@ check() {
   # reaches a line that then refuses to advance every ten minutes.
   mkdir -p "$RUN_DIR"
   "$PYTHON" "$ARGUS/select/next_phase.py" "${ARGUS_CONFIG_ARGS[@]}" --repo "$REPO" \
-    "${WORK_SOURCE_FLAGS[@]+"${WORK_SOURCE_FLAGS[@]}"}" >/dev/null 2>"$RUN_DIR/check-selector.err" || selector_rc=$?
+    "${WORK_SOURCE_FLAGS[@]+"${WORK_SOURCE_FLAGS[@]}"}" >"$RUN_DIR/check-selector.out" 2>"$RUN_DIR/check-selector.err" || selector_rc=$?
   if [ "$selector_rc" -eq 2 ]; then
     echo "work source command line: REFUSED, this machine's ticks will refuse to launch"
+    sed 's/^/  /' "$RUN_DIR/check-selector.err" 2>/dev/null || true
+    warned=1
+  elif [ "$selector_rc" -eq 1 ] && { [ -s "$RUN_DIR/check-selector.out" ] || [ -s "$RUN_DIR/check-selector.err" ]; }; then
+    echo "work source command line: UNEXPECTED (exit 1 with output; nothing left to run prints none)"
     sed 's/^/  /' "$RUN_DIR/check-selector.err" 2>/dev/null || true
     warned=1
   else
@@ -210,7 +228,5 @@ check() {
   else
     echo "tmux session '$SESSION': not created yet (created on the next launch)"
   fi
-  "$PYTHON" "$ARGUS/select/next_phase.py" --self-test || warned=1
-  "$PYTHON" "$ARGUS/board/reservations.py" self-test || warned=1
   return "$warned"
 }
