@@ -208,6 +208,7 @@ STOP_ALLOWLIST = r"""
     gitsync/issue_paths.py	raise_config	fn:load_issue_reservation|raise ConfigError("reservation does not belong to the current issue")#1
     gitsync/issue_paths.py	raise_config	fn:issue_scope|raise ConfigError("current issue has no valid frozen task snapshot")#1
     gitsync/issue_paths.py	raise_config	fn:issue_scope|raise ConfigError("issue data must be inside the private checkout")#1
+    gitsync/issue_runstate.py	blocked_call	fn:fence|return blocked(#1
     gitsync/main.py	raise_config	fn:main|raise ConfigError(#1
     gitsync/main.py	raise_config	fn:main|raise ConfigError("--phase is required with --mode publish")#1
     gitsync/main.py	raise_config	fn:main|raise ConfigError("--phase is required with --mode published")#1

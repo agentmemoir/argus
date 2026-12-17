@@ -58,14 +58,18 @@ def validate_phases(values: dict[str, object]) -> None:
 
 
 def _is_work_tree(repo: Path, git: str) -> bool:
-    """True when ``git`` reports ``repo`` as a work tree, false on any failure."""
+    """True when ``repo`` is the top of a Git work tree, false on any failure.
+
+    A folder inside another checkout reports that checkout's top, so it is not
+    a work tree of its own: the index would be written to the enclosing root.
+    """
     try:
         done = subprocess.run(
-            [git, "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
+            [git, "-C", str(repo), "rev-parse", "--show-toplevel"],
             capture_output=True,
             text=True,
             timeout=_GIT_TIMEOUT_S,
         )
     except (OSError, subprocess.SubprocessError):
         return False
-    return done.returncode == 0 and done.stdout.strip() == "true"
+    return done.returncode == 0 and Path(done.stdout.strip()).resolve() == repo
