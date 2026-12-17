@@ -210,4 +210,6 @@ ALLOWLIST_ROWS = r"""
     issues/source.py	raise_value	raise ValueError(
     select/group.py	raise_coordination	raise CoordinationError(
     select/group.py	raise_coordination	raise CoordinationError(
+    config/schema.py	raise_config	raise ConfigError(
+    config/schema.py	raise_config	raise ConfigError(f"invalid value for key '{key}': must be at least {least}")
 """

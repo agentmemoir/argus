@@ -35,9 +35,11 @@ handle_escalation 1 phase-000001.md
 """
 
 
-def test_escalation_record_goes_to_the_configured_run_folder(tmp_path: Path) -> None:
+def test_escalation_record_goes_to_the_configured_run_folder(
+    tmp_path: Path, exec_dir: Path
+) -> None:
     configured = tmp_path / "history" / "phase-000001"
-    recorder = tmp_path / "recorder.sh"
+    recorder = exec_dir / "recorder.sh"
     argv_out = tmp_path / "argv.txt"
     recorder.write_text(
         f'#!/bin/sh\nprintf "%s\\n" "$@" >"{argv_out}"\n', encoding="utf-8"
