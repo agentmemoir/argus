@@ -12,9 +12,9 @@ from argus import cli
 
 
 def test_the_installed_command_exports_its_own_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    exec_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    script = tmp_path / "argus"
+    script = exec_dir / "argus"
     script.write_text("#!/bin/sh\n", encoding="utf-8")
     script.chmod(0o755)
     runs: list[list[str]] = []

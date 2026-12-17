@@ -313,4 +313,6 @@ STOP_ALLOWLIST = r"""
     gitsync/issue_modes.py	blocked_call	fn:_push_issue_branch|return blocked({"repo": str(root)}, f"no remote to push {branch!r} to")#1
     gitsync/issue_modes.py	blocked_call	fn:_push_issue_branch|return blocked({"repo": str(root)}, f"push failed: {err or out}")#1
     gitsync/issue_modes.py	ok_false	fn:mode_issue_checkpoint|"ok": False,#1
+    driver/lib-driver-bash.sh	return_nonzero	fn:require_bash_4_4|return 1#1
+    driver/phase-driver.sh	exit_nonzero	fn:<top>|require_bash_4_4 "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" || exit 1#1
 """

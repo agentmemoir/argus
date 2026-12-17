@@ -46,6 +46,7 @@
 @unplaced src/argus/issues/rerender.py
 @unplaced src/argus/issues/selftest.py
 @unplaced src/argus/issues/source.py
+@unplaced src/argus/driver/lib-driver-bash.sh
 
 launch src/argus/driver/lib-selftest-launch.sh
 launch src/argus/driver/lib-driver-launch.sh
