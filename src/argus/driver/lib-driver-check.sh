@@ -187,7 +187,7 @@ check() {
   # here, so a bad setup is seen before the first tick.
   if ! work_preflight; then
     echo "phase preflight: REFUSED ($PREFLIGHT_REASON)"
-    return 1
+    warned=1
   fi
   # The configured work-source command line, actually run. A source name nothing
   # recognises and a folder that cannot be read both stop the selector with exit
@@ -209,7 +209,7 @@ check() {
     sed 's/^/  /' "$RUN_DIR/check-selector.err" 2>/dev/null || true
     warned=1
   elif [ "$selector_rc" -eq 1 ] && { [ -s "$RUN_DIR/check-selector.out" ] || [ -s "$RUN_DIR/check-selector.err" ]; }; then
-    echo "work source command line: UNEXPECTED (exit 1 with output; nothing left to run prints none)"
+    echo "work source command line: UNEXPECTED (status 1 with output; nothing left to run prints none)"
     sed 's/^/  /' "$RUN_DIR/check-selector.err" 2>/dev/null || true
     warned=1
   else

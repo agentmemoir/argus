@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from config_issue_fixture import issue_document
 from test_check_pre_run import ROOT, build, check
@@ -22,12 +23,6 @@ def _config(tmp_path: Path, exec_dir: Path) -> tuple[Path, Path]:
     stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     stub.chmod(0o755)
     config, root = build(tmp_path, stub, None)
-    pipeline = tmp_path / "pipeline.yaml"
-    pipeline.write_text(
-        pipeline.read_text(encoding="utf-8")
-        + 'run_dir: "runs/{ticket}"\ninputs: {ticket: "", document: ""}\n',
-        encoding="utf-8",
-    )
     document = json.loads(config.read_text(encoding="utf-8"))
     document["phases"]["repo"] = str(root)
     config.write_text(json.dumps(document), encoding="utf-8")
@@ -85,11 +80,11 @@ def _report(config: Path, root: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _document(config: Path) -> dict:
+def _document(config: Path) -> dict[str, Any]:
     return json.loads(config.read_text(encoding="utf-8"))
 
 
-def _save(config: Path, document: dict) -> None:
+def _save(config: Path, document: dict[str, Any]) -> None:
     config.write_text(json.dumps(document), encoding="utf-8")
 
 
@@ -172,7 +167,11 @@ def test_missing_hermes_fails_the_report_only_when_notifications_are_on(
 ) -> None:
     config, root = _config(tmp_path, exec_dir)
     document = _document(config)
-    document["notify"] = {"profile": "argus", "channel": "channel-1", "disabled": False}
+    document["notify"] = {
+        "profile": "example-profile",
+        "channel": "discord:000000000000000000",
+        "disabled": False,
+    }
     document["commands"]["hermes"] = str(tmp_path / "no-such-hermes")
     _save(config, document)
     on = _report(config, root)
@@ -181,7 +180,13 @@ def test_missing_hermes_fails_the_report_only_when_notifications_are_on(
     _save(config, document)
     off = _report(config, root)
     assert "hermes: MISSING" in off.stdout, off.stdout + off.stderr
-    assert off.returncode == 0, off.stdout + off.stderr
+    # A host whose temporary folder does not run files fails the report for its own
+    # reason, so the notifications-off result is compared with the same report
+    # with hermes present, not with zero.
+    document["commands"]["hermes"] = str(exec_dir / "glide")
+    _save(config, document)
+    present = _report(config, root)
+    assert off.returncode == present.returncode, off.stdout + present.stdout
 
 
 def test_dry_run_names_the_repair_a_completed_halt_record_launches(

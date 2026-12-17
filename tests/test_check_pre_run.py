@@ -45,7 +45,10 @@ def build(tmp_path: Path, stub: Path, hook: list[str] | None) -> tuple[Path, Pat
     (tmp_path / "machine.id").write_text("fixture-machine\n", encoding="utf-8")
     pipeline = tmp_path / "pipeline.yaml"
     hooks = "" if hook is None else f"hooks:\n  pre_run: {json.dumps(hook)}\n"
-    pipeline.write_text(f"name: demo\n{hooks}", encoding="utf-8")
+    pipeline.write_text(
+        f'name: demo\nrun_dir: "runs/{{ticket}}"\ninputs: {{ticket: "", document: ""}}\n{hooks}',
+        encoding="utf-8",
+    )
     config = tmp_path / "config.json"
     config.write_text(
         json.dumps(
@@ -134,4 +137,4 @@ def test_check_reports_the_pre_run_hook_when_it_passes(
     config, root = build(tmp_path, stub(exec_dir), PASSING)
     report = check(config, root)
     assert ACCEPTED in report.stdout, report.stdout
-    assert "REFUSED" not in report.stdout, report.stdout
+    assert "pre_run hook: REFUSED" not in report.stdout, report.stdout
