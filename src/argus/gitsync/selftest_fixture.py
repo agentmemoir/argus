@@ -236,17 +236,35 @@ class _StubGH:
         subprocess.run = self.saved
 
 
-def _gh_says(state: str, extra: str = "") -> dict[str, str]:
-    """A ``gh pr view --json state`` response body."""
-    return {
-        "stdout": json.dumps(
-            {
-                "state": state,
-                "mergedAt": extra or None,
-                "mergeCommit": {"oid": "0" * 40},
-            }
-        )
+def _gh_says(
+    state: str,
+    extra: str = "",
+    *,
+    branch: str | None = None,
+    head: str | None = None,
+) -> dict[str, str]:
+    """A ``gh pr view`` response body, with the head the pull request was opened from."""
+    answer: dict[str, Any] = {
+        "state": state,
+        "mergedAt": extra or None,
+        "mergeCommit": {"oid": "0" * 40},
     }
+    if branch is not None:
+        answer["headRefName"] = branch
+    if head is not None:
+        answer["headRefOid"] = head
+    return {"stdout": json.dumps(answer)}
+
+
+def stand_in_github(checkout: Path, github_url: str) -> None:
+    """Name the GitHub repository a pull request URL names, in the configured URL.
+
+    The origin is a local bare remote. Its configured URL is the GitHub address,
+    and insteadOf sends fetch and push to the local remote.
+    """
+    local = git(checkout, "remote", "get-url", "origin")[1]
+    assert git(checkout, "config", f"url.{local}.insteadOf", github_url)[0] == 0
+    assert git(checkout, "remote", "set-url", "origin", github_url)[0] == 0
 
 
 def gh_group_ready_responses(

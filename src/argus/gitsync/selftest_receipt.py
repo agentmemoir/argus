@@ -21,6 +21,7 @@ from argus.gitsync.selftest_fixture import (
     _gh_says,
     _init_remote,
     _StubGH,
+    stand_in_github,
 )
 from argus.gitsync.selftest_gate_fixture import _checks, _listing, _RoutedGH
 from argus.gitsync.selftest_publish import _publish_fixture
@@ -121,6 +122,7 @@ def _group_publication_check(base: Path) -> tuple[bool, str]:
             "### Reservation Group\n\n`together: 100020, 100030`\n",
             encoding="utf-8",
         )
+    stand_in_github(pub, "https://github.com/example/argus.git")
     _configure_self_test(pub, nested, phases=phases)
     members = ["100020", "100030"]
     try:
@@ -236,7 +238,9 @@ def _group_publication_check(base: Path) -> tuple[bool, str]:
                 )
         # A merged member must not take the checkout off the group branch: the
         # members that have not run yet still need it.
-        with _StubGH(_gh_says("MERGED")):
+        with _StubGH(
+            _gh_says("MERGED", branch=branch, head=git(pub, "rev-parse", branch)[1])
+        ):
             half = mode_published(pub, 100020)
         if half.get("state") != "PUBLISHED-GROUP-PENDING":
             return False, (
@@ -247,7 +251,9 @@ def _group_publication_check(base: Path) -> tuple[bool, str]:
             return False, (
                 f"the checkout left the group branch for {current_branch(pub)}"
             )
-        with _StubGH(_gh_says("MERGED")):
+        with _StubGH(
+            _gh_says("MERGED", branch=branch, head=git(pub, "rev-parse", branch)[1])
+        ):
             done = mode_published(pub, 100030)
         if done.get("state") != "PUBLISHED":
             return (

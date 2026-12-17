@@ -39,7 +39,7 @@ def _gh_pull_request_view(
         "--repo",
         target,
         "--json",
-        "state,mergedAt,mergeCommit",
+        "state,mergedAt,mergeCommit,headRefName,headRefOid",
     ]
     try:
         done = subprocess.run(
@@ -67,8 +67,15 @@ def gh_pull_request_state(
     owner: str | None,
     repo: str | None,
     host: str | None = None,
+    *,
+    head_branch: str | None = None,
+    head_sha: str | None = None,
 ) -> tuple[str, str]:
     """Ask GitHub whether a pull request is merged.
+
+    With ``head_branch`` or ``head_sha``, a merged answer counts only when the
+    pull request's head is that branch and commit. Any other merged pull request
+    answers ``unknown``, so a merge of some other pull request never proves a phase.
 
     Returns ``(state, detail)`` where state is ``merged``, ``not-merged``, or
     ``unknown``. Three states, not two: a pipeline whose answer is binary
@@ -82,6 +89,10 @@ def gh_pull_request_state(
         return "unknown", why
     state = str(data.get("state") or "")
     if state == "MERGED":
+        if (head_branch is not None and data.get("headRefName") != head_branch) or (
+            head_sha is not None and data.get("headRefOid") != head_sha
+        ):
+            return "unknown", "the pull request head is not the phase's own head"
         # mergeCommit, not mergedAt, is the durable record: it names the commit
         # GitHub created, and it is populated for a rebase merge where mergedAt
         # is not. Both are read defensively because a field's shape in gh's JSON

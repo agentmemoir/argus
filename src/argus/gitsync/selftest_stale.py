@@ -14,7 +14,12 @@ from argus.gitsync.paths import phase_branch_for
 from argus.gitsync.publish_phase import publish_phase
 from argus.gitsync.receipts import _head_carried_locally, phase_receipt
 from argus.gitsync.review import open_predecessor
-from argus.gitsync.selftest_fixture import _gh_says, _reserve_phase, _StubGH
+from argus.gitsync.selftest_fixture import (
+    _gh_says,
+    _reserve_phase,
+    _StubGH,
+    stand_in_github,
+)
 from argus.gitsync.selftest_publish import _publish_fixture
 from argus.gitsync.selftest_tree_proof import _tree_proof_checks as _tree_proof_checks
 
@@ -51,6 +56,7 @@ def _stale_receipt_checks(base: Path) -> list[tuple[str, object, str]]:
         # The fixture takes 100484 for its own coordination board, so the two
         # phases under test are 100485 and 100486.
         pub, nested, _run = _publish_fixture(base, "stale-receipt", 100484)
+        stand_in_github(pub, "https://github.com/example-org/example-repo.git")
         base_branch: str = integration_branch(pub)
         first = phase_branch_for(100485, "phase-100485-stale-receipt.md")
         second = phase_branch_for(100486, "phase-100486-after-stale.md")
@@ -136,7 +142,14 @@ def _stale_receipt_checks(base: Path) -> list[tuple[str, object, str]]:
         )
 
         # GitHub knows the merge. The number is in the URL and nowhere else.
-        with _StubGH(_gh_says("MERGED", "2026-06-01T00:00:00Z")) as gh:
+        with _StubGH(
+            _gh_says(
+                "MERGED",
+                "2026-06-01T00:00:00Z",
+                branch=first,
+                head=git(pub, "rev-parse", first)[1],
+            )
+        ) as gh:
             done: dict[str, Any] = mode_published(pub, 100485)
         results.append(
             (

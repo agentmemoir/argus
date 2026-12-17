@@ -206,6 +206,7 @@ ALLOWLIST_ROWS = r"""
     config/phases_validation.py	raise_config	raise ConfigError(
     config/phases_validation.py	raise_config	raise ConfigError(
     issues/claims.py	raise_coordination	raise CoordinationError("could not persist issue reservation token") from exc
+    issues/claims.py	raise_coordination	raise CoordinationError("could not rebind the issue task snapshot") from exc
     issues/order.py	raise_value	raise ValueError("timestamp needs timezone")
     issues/source.py	raise_value	raise ValueError(
     select/group.py	raise_coordination	raise CoordinationError(

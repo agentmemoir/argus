@@ -17,7 +17,7 @@ from argus.gitsync.receipts import (
     phase_receipt,
     pull_request_ref,
 )
-from argus.gitsync.selftest_fixture import _gh_says, _StubGH
+from argus.gitsync.selftest_fixture import _gh_says, _StubGH, stand_in_github
 from argus.gitsync.selftest_publish import _publish_fixture
 from argus.gitsync.selftest_stacked import (
     _sequencing_integration_checks,
@@ -173,6 +173,7 @@ def _sequencing_merge_checks(
     # Five commits, squashed into one, which is the case the commit-id test
     # alone fails. This is the deadlock the plan exists to remove.
     pub, nested, _run = _publish_fixture(base, "squash-github", 100451)
+    stand_in_github(pub, "https://github.com/example-org/example-repo.git")
     branch_a = "feature/merge-detect-squash"
     ensure_phase_branch(pub, branch_a, base="main")
     for step in range(5):
@@ -217,7 +218,13 @@ def _sequencing_merge_checks(
 
     # The phase is recorded published once GitHub reports its merge. The squash
     # is only in the integration branch's content, which is not a proof.
-    with _StubGH(_gh_says("MERGED")):
+    with _StubGH(
+        _gh_says(
+            "MERGED",
+            branch=branch_a,
+            head=git(pub, "rev-parse", branch_a)[1],
+        )
+    ):
         marked = mark_phase_published(pub, 100451)
     published = cast("dict[str, Any]", phase_receipt(pub, 100451))
     results.append(

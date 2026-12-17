@@ -3,6 +3,7 @@
 """A receipt needs every pushed head and a pull request before it is published."""
 
 import json
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -16,13 +17,26 @@ from argus.gitsync.publish import mark_phase_published
 
 
 def _github_says(state: str) -> Callable[..., tuple[str, str]]:
-    def answer(*_args: object) -> tuple[str, str]:
+    def answer(*_args: object, **_kwargs: object) -> tuple[str, str]:
         return state, f"state {state.upper()}"
 
     return answer
 
 
 def _receipt(tmp_path: Path, **fields: object) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(tmp_path),
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/example/repo.git",
+        ],
+        check=True,
+    )
     runs = tmp_path / "runs"
     run = runs / "phase-000001"
     run.mkdir(parents=True)

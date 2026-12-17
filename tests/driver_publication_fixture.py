@@ -127,6 +127,7 @@ def driver_publication_fixture(
     monkeypatch.setattr(conventions, "_settings", {})
     conventions.configure({"commands.git": "git"})
     root, private, run = _publish_fixture(tmp_path, "saved-publication", PHASE)
+    _stand_in_github(root)
     state = private / "runs/.driver"
     state.mkdir()
     exclude = private / ".git/info/exclude"
@@ -172,7 +173,7 @@ def driver_publication_fixture(
             + (
                 "if args[:2] == ['pr', 'view']:\n"
                 "    print(json.dumps({'state': state['state'], 'mergeCommit': "
-                "{'oid': state.get('head')}, 'body': '', 'comments': []}))\n"
+                "{'oid': state.get('head')}, 'headRefName': 'feature/settle-receipt', 'headRefOid': state.get('head'), 'body': '', 'comments': []}))\n"
                 "elif args[:2] == ['pr', 'checks']:\n"
                 "    print(json.dumps([{'name': 'build', 'bucket': state['bucket']}]))\n"
                 "elif args[:2] == ['pr', 'list'] or args[0] == 'api':\n"
@@ -239,3 +240,17 @@ def driver_publication_fixture(
     return DriverPublication(
         root, private, run, state, path, token, published["branch"], transport, calls
     )
+
+
+GITHUB_REMOTE = "https://github.com/example/argus.git"
+
+
+def _stand_in_github(checkout: Path) -> None:
+    """Name the GitHub repository the pull request URLs name, in the configured URL.
+
+    The origin is a local bare remote. Its configured URL is the GitHub address,
+    and insteadOf sends fetch and push to the local remote, as a rewrite would.
+    """
+    local = git(checkout, "remote", "get-url", "origin")[1]
+    assert git(checkout, "config", f"url.{local}.insteadOf", GITHUB_REMOTE)[0] == 0
+    assert git(checkout, "remote", "set-url", "origin", GITHUB_REMOTE)[0] == 0

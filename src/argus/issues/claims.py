@@ -128,6 +128,55 @@ def snapshot(repo: Path, number: int, record: dict[str, Any]) -> Path | None:
         return None
 
 
+def _manifest_of(repo: str | Path, number: int | str) -> Path:
+    return reservation_file(repo, number, kind="issue").with_name("task-snapshot.json")
+
+
+def frozen_task(repo: str | Path, number: int | str) -> Path | None:
+    """The task file the frozen snapshot names, or None when there is no snapshot."""
+    try:
+        raw = json.loads(_manifest_of(repo, number).read_text(encoding="utf-8"))
+        return Path(repo) / str(raw["path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def rebind(repo: str | Path, number: int | str, reservation: dict[str, Any]) -> None:
+    """Move the snapshot to the reservation a takeover gave the claim.
+
+    The task file and its digest stay as they were: a takeover changes the owner,
+    not the task the claim froze.
+    """
+    target = _manifest_of(repo, number)
+    try:
+        manifest = json.loads(target.read_text(encoding="utf-8"))
+        manifest["reservation_id"] = reservation["reservation_id"]
+        manifest["generation"] = reservation["generation"]
+        write(target, json.dumps(manifest))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise CoordinationError("could not rebind the issue task snapshot") from exc
+
+
+def rebind_claim(repo: str | Path, store: Any, reservation: dict[str, Any]) -> None:
+    """Move the snapshots of every member a takeover gave the new reservation.
+
+    One reservation id covers a whole group, so every member that now carries it
+    is rebound, not only the phase the takeover named.
+    """
+    state, _commit = store.read()
+    for key, record in state["phases"].items():
+        if record.get("reservation_id") == reservation["reservation_id"]:
+            rebind(repo, key, record)
+
+
+def refresh_digest(repo: str | Path, number: int | str, path: Path) -> None:
+    """Record the digest of a task file that was rendered again at its frozen path."""
+    target = _manifest_of(repo, number)
+    manifest = json.loads(target.read_text(encoding="utf-8"))
+    manifest["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    write(target, json.dumps(manifest))
+
+
 def payload(repo: Path, receipt: dict[str, Any]) -> Path:
     value = receipt.get("body_file")
     if not isinstance(value, str) or Path(value).is_absolute():

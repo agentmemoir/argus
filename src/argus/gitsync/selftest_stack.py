@@ -14,7 +14,12 @@ from argus.gitsync.paths import phase_branch_for
 from argus.gitsync.publish_phase import publish_phase
 from argus.gitsync.receipts import phase_receipt
 from argus.gitsync.review import awaiting_review, open_predecessor
-from argus.gitsync.selftest_fixture import _gh_says, _reserve_phase, _StubGH
+from argus.gitsync.selftest_fixture import (
+    _gh_says,
+    _reserve_phase,
+    _StubGH,
+    stand_in_github,
+)
 from argus.gitsync.selftest_publish import _publish_fixture
 from argus.gitsync.sync import mode_resync
 
@@ -38,6 +43,7 @@ def _two_phase_stack_checks(base: Path) -> list[tuple[str, object, str]]:
         # 100469 is taken by the fixture itself; the two phases under test
         # are 100470 and 100471, so each needs its own reservation below.
         pub, nested, _run = _publish_fixture(base, "stack-e2e", 100469)
+        stand_in_github(pub, "https://github.com/example-org/example-repo.git")
         base_branch = integration_branch(pub)
         first_branch = phase_branch_for(100470, "phase-100470-stack-first.md")
         second_branch = phase_branch_for(100471, "phase-100471-stack-second.md")
@@ -187,7 +193,13 @@ def _two_phase_stack_checks(base: Path) -> list[tuple[str, object, str]]:
         git(pub, "merge", "-q", "--squash", first_branch)
         git(pub, "commit", "-q", "-m", "phase 100470 (squashed by a human)")
         git(pub, "push", "-q", "origin", base_branch)
-        with _StubGH(_gh_says("MERGED")):
+        with _StubGH(
+            _gh_says(
+                "MERGED",
+                branch=first_branch,
+                head=git(pub, "rev-parse", first_branch)[1],
+            )
+        ):
             first_done = mode_published(pub, 100470)
         results.append(
             (
