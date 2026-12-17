@@ -1,0 +1,1 @@
+The public and private separation check reads https, ssh and scp-style addresses of one repository as the same destination, and treats a trailing `.git` as the same repository, so it refuses a shared destination in any of those notations.

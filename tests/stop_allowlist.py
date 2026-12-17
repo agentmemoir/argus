@@ -230,6 +230,8 @@ STOP_ALLOWLIST = r"""
     gitsync/open_pr_base.py	raise_config	fn:resolve_base|raise ConfigError(#1
     gitsync/open_pr_ready.py	raise_config	fn:text_from_file|raise ConfigError(f"{flag} {str(source)!r} does not exist")#1
     gitsync/open_pr_ready.py	raise_config	fn:text_from_file|raise ConfigError(f"{flag} {str(source)!r} is empty")#1
+    gitsync/paths.py	blocked_call	fn:assert_group_branch_unique|return blocked(#1
+    gitsync/paths.py	blocked_call	fn:assert_phase_branch_unique|return blocked(#1
     gitsync/paths.py	raise_config	fn:_phase_file_parts|raise ConfigError(#1
     gitsync/paths.py	raise_config	fn:_phase_file_parts|raise ConfigError(f"phase file carries no behaviour: {phases_name!r}")#1
     gitsync/paths.py	raise_config	fn:phase_branch_for|raise ConfigError(#1

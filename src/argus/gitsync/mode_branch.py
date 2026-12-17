@@ -59,18 +59,16 @@ def mode_branch(
         phases_dir,
         branch=group_branch(root, group, phases_dir) if group else None,
     )
-    # A duplicate branch name is reported, not refused. The phase continues on
-    # the branch it derives; the warning names the collision for the operator.
+    if not unique["ok"]:
+        return unique
     warnings: list[str] = []
-    if unique.get("warning"):
-        warnings.append(str(unique["warning"]))
     branch = unique["branch"]
     if group:
         # A group branch comes from the group's lowest member, so two groups can
         # derive one name even when no phase branch collides with it.
         shared = assert_group_branch_unique(root, branch, group, phases_dir)
-        if shared.get("warning"):
-            warnings.append(str(shared["warning"]))
+        if not shared["ok"]:
+            return shared
     # The base is the open predecessor's branch when there is one. Without this
     # the phase starts from the integration branch, which does not contain the
     # previous phase's code, and the phase fails on a symbol that is not there.

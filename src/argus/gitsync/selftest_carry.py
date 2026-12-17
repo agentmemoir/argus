@@ -230,8 +230,9 @@ def _group_branch_collision_checks(base: Path) -> list[tuple[str, object, str]]:
     )
     results.append(
         (
-            "two groups deriving one branch are reported and continued",
-            clash.get("ok") and "also the branch for group" in json.dumps(clash),
+            "two groups deriving one branch are refused",
+            clash.get("ok") is False
+            and "also the branch for group" in json.dumps(clash),
             f"{clash.get('summary')} {json.dumps(clash)}",
         )
     )

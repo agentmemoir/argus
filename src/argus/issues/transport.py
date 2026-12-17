@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The bounded gh process boundary; remote text never enters errors."""
 
+import contextlib
 import json
 import os
 import signal
@@ -37,7 +38,11 @@ def run(binary: str, argv: list[str], timeout: float, *, parse: bool = True) -> 
     try:
         raw, error = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        os.killpg(proc.pid, signal.SIGKILL)
+        # The group can exit between the timeout and this kill. A reaped group
+        # answers ESRCH and an unreaped leader answers EPERM on macOS. The call
+        # is over either way, so the kill is best effort and communicate reaps.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
         proc.communicate()
         raise IssuesUnavailable("timeout", operation) from exc
     if proc.returncode:

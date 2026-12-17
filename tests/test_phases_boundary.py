@@ -86,3 +86,41 @@ def test_missing_remote_destinations_fail_closed(tmp_path: Path) -> None:
             assert_public_separate(public, {"board": bare})
     finally:
         conventions.configure(previous)
+
+
+def _remote_repo(path: Path, url: str) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
+    subprocess.run(["git", "-C", str(path), "remote", "add", "origin", url], check=True)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("public_url", "board_url"),
+    [
+        ("https://github.com/acme/app.git", "git@github.com:acme/app.git"),
+        ("https://github.com/acme/app", "https://github.com/acme/app.git"),
+        ("https://GitHub.com/Acme/App", "ssh://git@github.com/acme/app"),
+    ],
+)
+def test_one_repository_in_two_notations_is_refused(
+    tmp_path: Path, public_url: str, board_url: str
+) -> None:
+    previous = _configured()
+    try:
+        public = _remote_repo(tmp_path / "public", public_url)
+        board = _remote_repo(tmp_path / "board", board_url)
+        with pytest.raises(CoordinationUnavailable):
+            assert_public_separate(public, {"board": board})
+    finally:
+        conventions.configure(previous)
+
+
+def test_different_repositories_in_two_notations_stay_separate(tmp_path: Path) -> None:
+    previous = _configured()
+    try:
+        public = _remote_repo(tmp_path / "public", "https://github.com/acme/app.git")
+        board = _remote_repo(tmp_path / "board", "git@github.com:acme/other.git")
+        assert_public_separate(public, {"board": board})
+    finally:
+        conventions.configure(previous)

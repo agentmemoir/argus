@@ -4,10 +4,10 @@
 
 import os
 import subprocess
-import urllib.parse
 from pathlib import Path
 from typing import Any
 
+from argus.board.git import canonical_remote_url
 from argus.conventions import board_repo, setting
 from argus.gitsync.redact import redact_git_text
 from argus.gitsync.summary import summarize
@@ -182,26 +182,6 @@ def remote_urls(repo: str | Path, remote: str, *, push: bool = False) -> list[st
     if rc != 0:
         return []
     return [line.strip() for line in out.splitlines() if line.strip()]
-
-
-def canonical_remote_url(value: str | None) -> str:
-    value = (value or "").strip()
-    if not value:
-        return ""
-    if "://" not in value and "@" not in value and ":" not in value:
-        return str(Path(value).expanduser().resolve())
-    parsed = urllib.parse.urlsplit(value)
-    if not parsed.scheme:
-        return value
-    return urllib.parse.urlunsplit(
-        (
-            parsed.scheme.lower(),
-            parsed.netloc.lower(),
-            parsed.path.rstrip("/") or "/",
-            parsed.query,
-            parsed.fragment,
-        )
-    )
 
 
 def configured_remote_urls(repo: str | Path, *, push: bool = False) -> set[str]:
