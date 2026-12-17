@@ -25,6 +25,7 @@ from argus.gitsync.selftest_fixture import (
     _init_remote,
     _StubGH,
     _write_group_phases,
+    stand_in_github,
 )
 from argus.gitsync.selftest_publish import _publish_fixture
 
@@ -52,6 +53,7 @@ def _receipt_carry_checks(base: Path) -> list[tuple[str, object, str]]:
         # 100490 is taken by the fixture itself, so the second phase under test
         # is 100491 and needs its own reservation below.
         pub, nested, _run = _publish_fixture(base, "receipt-carry", 100490)
+        stand_in_github(pub, "https://github.com/example-org/example-repo.git")
         store: Any = ReservationStore(pub, branch="main")
         base_branch: str = integration_branch(pub)
         first_branch = phase_branch_for(100490, "phase-100490-carry-first.md")
@@ -103,7 +105,13 @@ def _receipt_carry_checks(base: Path) -> list[tuple[str, object, str]]:
         git(nested, "checkout", "-q", integration_branch(nested))
         git(nested, "merge", "-q", "--no-edit", first_branch)
         git(nested, "push", "-q", "origin", integration_branch(nested))
-        with _StubGH(_gh_says("MERGED")):
+        with _StubGH(
+            _gh_says(
+                "MERGED",
+                branch=first_branch,
+                head=git(pub, "rev-parse", first_branch)[1],
+            )
+        ):
             done: dict[str, Any] = mode_published(pub, 100490)
         results.append(
             (
