@@ -10,8 +10,9 @@ the reason. A live claim held by this machine, or by any machine when no
 """
 
 import datetime as _datetime
+import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from argus import conventions
 from argus.board.core import (
@@ -20,6 +21,7 @@ from argus.board.core import (
     TERMINAL_STATUSES,
     CoordinationUnavailable,
     _as_moment,
+    _issue_key,
     _phase_key,
 )
 from argus.board.records import _claim_window_passed
@@ -33,6 +35,18 @@ def _has_work(directory: Path) -> bool:
     if any((directory / name).is_file() for name in _RUN_MARKERS):
         return True
     return any(directory.glob("session-*.log"))
+
+
+def _issue_run_completed(directory: Path) -> bool:
+    """An issue run is complete when its run.json says so, as a phase run's does."""
+    try:
+        state = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (
+        isinstance(state, dict)
+        and cast("dict[str, Any]", state).get("state") == "completed"
+    )
 
 
 def scan_claims(
@@ -51,22 +65,27 @@ def scan_claims(
     is not usable, which is the documented exit-2 contract, not an answer
     about claims.
     """
-    wanted = None if phase is None else _phase_key(phase)[0]
+    prefix, key_of = ("issue-", _issue_key) if store.issues else ("phase-", _phase_key)
+    wanted = None if phase is None else key_of(phase)[0]
     state, _commit = store.read()
     records = state["phases"]
     moment = _as_moment(now) or _datetime.datetime.now(_datetime.UTC)
     runs = conventions.runs_dir(repo)
     found: list[dict[str, Any]] = []
-    for directory in sorted(runs.glob("phase-*")):
+    for directory in sorted(runs.glob(f"{prefix}*")):
         if not directory.is_dir() or not _has_work(directory):
             continue
-        key = directory.name[len("phase-") :]
+        key = directory.name[len(prefix) :]
         if not key.isdigit():
             continue
         if wanted is not None and key != wanted:
             continue
         try:
-            completed = run_completed(repo, int(key))
+            completed = (
+                _issue_run_completed(directory)
+                if store.issues
+                else run_completed(repo, int(key))
+            )
         except ValueError as exc:
             # A malformed pipeline configuration makes the run folder unusable
             # for this phase. Name the configuration error and fail under the
