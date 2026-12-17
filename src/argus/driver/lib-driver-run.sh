@@ -334,7 +334,7 @@ release_failed_issue() {
 # phase is skipped either way.
 handle_escalation() {
   local number="$1" rel="$2" phase_dir out rc=0
-  phase_dir="$WF/phase-$(printf '%06d' "$number")"
+  phase_dir="$(run_dir_of "$number" "$rel")"
   out="$RUN_DIR/escalation-$number.json"
   local args=("${ARGUS_CONFIG_ARGS[@]}" --run-dir "$phase_dir" --phase "$number" --repo-root "$REPO")
   [ -z "${PHASE_MACHINE_ID:-}" ] || args+=(--machine-id "$PHASE_MACHINE_ID")

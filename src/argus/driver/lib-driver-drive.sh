@@ -379,6 +379,26 @@ _drive_cut_branch() {
   return 0
 }
 
+# Take the portable driver lock for this process: a file holding its pid, linked into
+# place so it appears whole or not at all. A lock whose pid is no longer running was
+# left by a tick killed outright (no trap runs on SIGKILL), so it is taken over. Returns
+# 1 while a live tick holds it.
+portable_lock_take() {   # <lock file>
+  local lock="$1" pending="$1.$BASHPID" holder
+  printf '%s\n' "$BASHPID" >"$pending" || return 1
+  if ! ln "$pending" "$lock" 2>/dev/null; then
+    holder="$(cat "$lock" 2>/dev/null || true)"
+    case "$holder" in
+      ''|*[!0-9]*) ;;   # no pid: the file is damaged, so it is stale
+      *) if kill -0 "$holder" 2>/dev/null; then rm -f "$pending"; return 1; fi ;;
+    esac
+    rm -f "$lock"
+    if ! ln "$pending" "$lock" 2>/dev/null; then rm -f "$pending"; return 1; fi
+  fi
+  rm -f "$pending"
+  return 0
+}
+
 drive() {
   local rc=0
   mkdir -p "$RUN_DIR"
@@ -391,30 +411,32 @@ drive() {
     # trap, because a name scoped to this function is already unset by the time a
     # subshell's EXIT trap runs on bash older than 4.4 when this function was
     # called inside a command substitution. The trap then removed nothing, the
-    # directory stayed, and every later tick in that process found the lock held
+    # file stayed, and every later tick in that process found the lock held
     # and skipped while reporting success.
-    PORTABLE_LOCK="$RUN_DIR/driver.lock.d"
-    if ! mkdir "$PORTABLE_LOCK" 2>/dev/null; then
-      log "another driver instance holds the portable lock; skip"
-      heartbeat
-      return 0
-    fi
+    PORTABLE_LOCK="$RUN_DIR/driver.lock.pid"
     (
+      # The lock is taken in the worker, so the pid it records is the one that runs
+      # the tick. Exit 75 means a live tick holds the lock.
+      portable_lock_take "$PORTABLE_LOCK" || exit 75
       # EXIT only. A trap on a signal without an exit in it would take the lock
       # away while this tick was still running, which is the one thing the lock is
-      # for. A tick killed outright therefore leaves the directory behind, which
-      # is a limit of this path and not of the flock path above.
-      trap 'rmdir "$PORTABLE_LOCK" 2>/dev/null || true' EXIT
+      # for. A tick killed outright leaves the file, and the next tick takes it over.
+      trap 'rm -f "$PORTABLE_LOCK"' EXIT
       _drive "${1:-}" || rc=$?
       exit "$rc"
     )
     rc=$?
+    if [ "$rc" -eq 75 ]; then
+      log "another driver instance holds the portable lock; skip"
+      heartbeat
+      return 0
+    fi
     # Taken out here rather than left to the trap. The trap is the safety net for
     # a tick killed by a signal, and it cannot be the only thing that releases the
     # lock: a tick that returns normally is the common case, and it must not depend
     # on a trap whose scope the caller can change by calling this function from
     # inside a substitution.
-    rmdir "$PORTABLE_LOCK" 2>/dev/null || true
+    rm -f "$PORTABLE_LOCK"
   fi
   heartbeat
   return "$rc"

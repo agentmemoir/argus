@@ -25,6 +25,7 @@ from argus.config.schema import (
     REPAIR_DEFAULTS,
     SCHEMA,
     Field,
+    check_range,
 )
 
 
@@ -340,7 +341,4 @@ def _check_value(field: Field, value: object, required: bool) -> None:
         )
     if required and field.type in ("str", "path") and value == "":
         raise ConfigError(f"missing required key '{field.key}'")
-    if field.key == "driver.state" and "/" in cast("str", value):
-        raise ConfigError(
-            "invalid value for key 'driver.state': must be a folder name, not a path"
-        )
+    check_range(field.key, value)
