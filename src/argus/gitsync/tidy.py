@@ -5,6 +5,7 @@
 from pathlib import Path
 from typing import Any
 
+from argus.conventions import board_repo
 from argus.gitsync.git import (
     blocked,
     current_branch,
@@ -101,6 +102,27 @@ def tidy_published_checkout(
     return return_to_integration(repo, base=base)
 
 
+def _own_pathspec(repo: Path) -> list[str]:
+    """The pathspec of the checkout's own paths, leaving out a nested board checkout.
+
+    The board checkout may sit inside this one. Its files and commits are run
+    state, not phase work, so the preservation commit neither stages nor counts
+    them.
+    """
+    nested = board_repo(repo)
+    if nested is None or nested == repo:
+        return ["."]
+    try:
+        rel = nested.relative_to(repo).as_posix()
+    except ValueError:
+        return ["."]
+    # An ignored path is never staged, and git refuses an exclusion that names
+    # only ignored paths, so the exclusion is needed only for a visible one.
+    if git(repo, "check-ignore", "-q", "--", rel)[0] == 0:
+        return ["."]
+    return [".", f":(exclude){rel}"]
+
+
 def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str, Any]:
     """Put a checkout back on the integration branch once its phase is merged.
 
@@ -122,7 +144,8 @@ def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str
     info: dict[str, Any] = {"repo": str(repo), "base": base}
     if not is_git_repo(repo):
         return degraded(info, "not a git working tree; the tidy is retried next tick")
-    rc, dirty, _ = git(repo, "status", "--porcelain")
+    own = _own_pathspec(repo)
+    rc, dirty, _ = git(repo, "status", "--porcelain", "--", *own)
     if rc != 0:
         return degraded(info, "cannot read the working tree status; retrying next tick")
     if dirty.strip():
@@ -130,7 +153,7 @@ def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str
         # The checkout is on a published phase branch, so these paths belong to
         # that phase. A commit that cannot land is the narrow stop: the switch
         # would lose it.
-        rc, out, err = git(repo, "add", "-A")
+        rc, out, err = git(repo, "add", "-A", "--", *own)
         if rc == 0:
             rc, out, err = git(
                 repo,
@@ -147,7 +170,7 @@ def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str
                 "then rerun; switching branches with uncommitted work is how that "
                 "work gets lost",
             )
-        _, dirty, _ = git(repo, "status", "--porcelain")
+        _, dirty, _ = git(repo, "status", "--porcelain", "--", *own)
         if dirty.strip():
             return blocked(
                 info,
