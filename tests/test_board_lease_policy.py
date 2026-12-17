@@ -13,6 +13,7 @@ from argus.board.core import (
     GROUP_COOLDOWN_S,
     GROUP_HEARTBEAT_WINDOW_S,
     GROUP_START_WINDOW_S,
+    CoordinationError,
     ReservationConflict,
     ReservationCooldown,
     ReservationFenced,
@@ -75,6 +76,24 @@ def test_idle_claim_expires_then_old_fence_cannot_steal_new_owner(
     with pytest.raises(ReservationConflict):
         lease_board.reserve_group([100441], "owner-a", now=available)
     assert lease_board.assert_owner(fresh)["machine_id"] == "owner-b"
+
+
+@pytest.mark.parametrize("status", ["accepted", "completed", "rejected", "expired"])
+def test_renew_refuses_a_terminal_or_expired_status(
+    lease_board: ReservationStore, status: str
+) -> None:
+    # Renewal moves only an active claim. Completion and acceptance need their
+    # evidence, and expiry is the board's own write, so each is refused and the
+    # record keeps its running status.
+    token = lease_board.reserve_group([100441], "owner-a", status="running", now=EPOCH)[
+        0
+    ]
+    with pytest.raises(CoordinationError):
+        lease_board.renew_group(
+            token, status=status, now=EPOCH + dt.timedelta(seconds=1)
+        )
+    state, _commit = lease_board.read()
+    assert state["phases"]["100441"]["status"] == "running"
 
 
 def test_busy_renewal_keeps_work_live_past_original_heartbeat_window(

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from argus.board.core import (
+    ACTIVE_STATUSES,
     EXPIRED_STATUS,
     TERMINAL_STATUSES,
     CoordinationError,
@@ -121,6 +122,12 @@ class _LifecycleOps(_StoreBase):
         generation = _validate_generation(reservation.get("generation"))
         if status is not None:
             status = _validate_status(status)
+            if status not in ACTIVE_STATUSES:
+                # Renewal moves only an active claim. Completion and acceptance need
+                # their evidence, and expiry is the board's own write.
+                raise CoordinationError(
+                    f"renew sets only an active status, not {status}"
+                )
         moment = _iso(_as_moment(now))
 
         def mutate(state: dict[str, Any]) -> _Mutation:
