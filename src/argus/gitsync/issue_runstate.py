@@ -9,8 +9,10 @@ from typing import Any
 
 from argus import conventions
 from argus.board.files import reservation_file
+from argus.board.reservations import CoordinationError, ReservationStore
 from argus.gitsync.git import (
     ConfigError,
+    blocked,
     degraded,
     dirty_paths,
     git,
@@ -23,6 +25,7 @@ from argus.gitsync.issue_paths import (
     inside_scope,
     issue_number,
     issue_scope,
+    load_issue_reservation,
     private_layout,
 )
 from argus.gitsync.merge import sync_one
@@ -37,6 +40,9 @@ def commit_issue_state(
     number = issue_number(number)
     private, scopes = issue_scope(root, number)
     info: dict[str, Any] = {"repo": str(private), "issue": number, "pathspecs": scopes}
+    if before_push is not None:
+        # The claim is proven before anything is staged, not only before a push.
+        before_push()
     branch, _remote, remote_branch, why = resolve_upstream(private)
     if why:
         return degraded(info, why)
@@ -91,6 +97,23 @@ def commit_issue_state(
     return degraded(info, "issue run-state push failed", detail=result)
 
 
+def _commit_one(root: Path, number: int) -> dict[str, Any]:
+    """Commit one issue's run state only while this machine holds its claim."""
+    store = ReservationStore(root, issues=True)
+    reservation = load_issue_reservation(root, number)
+
+    def fence() -> object:
+        return store.assert_owner(reservation)
+
+    try:
+        return commit_issue_state(root, number, before_push=fence)
+    except CoordinationError as exc:
+        return blocked(
+            {"repo": str(root), "issue": number},
+            f"the issue claim is not held: {exc}",
+        )
+
+
 def mode_issue_clean(
     root: str | Path, number: int | str | None = None
 ) -> dict[str, Any]:
@@ -125,7 +148,7 @@ def mode_issue_clean(
                 continue
             if any(inside_scope(path, scopes) for path in dirty):
                 numbers.append(candidate)
-    results = [commit_issue_state(root, candidate) for candidate in numbers]
+    results = [_commit_one(root, candidate) for candidate in numbers]
     out: dict[str, Any] = {
         "ok": all(r["ok"] for r in results),
         "mode": "clean",
