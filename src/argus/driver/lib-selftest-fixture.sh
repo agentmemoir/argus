@@ -84,10 +84,12 @@ selftest_fixture_root() {
   # beside the driver, and because the tools that select and claim work now
   # live beside it too: a root without them cannot open a phase window, and
   # the failure would be reported as a launch failure rather than a sync one.
+  # Bytecode is left out. The parallel self-test jobs import the driver from this
+  # same tree and write __pycache__ into it while this copy reads it, and a file
+  # renamed between the listing and the read failed cp and lost a whole job.
   mkdir -p "$root/$BOARD_DIR/argus"
-  cp -R "$ARGUS/." "$root/$BOARD_DIR/argus/" || return 1
-  find "$root/$BOARD_DIR/argus" -name '__pycache__' -type d -prune \
-    -exec rm -rf {} + 2>/dev/null || true
+  tar -C "$ARGUS" --exclude=__pycache__ -cf "$base/driver-code.tar" . || return 1
+  tar -C "$root/$BOARD_DIR/argus" -xf "$base/driver-code.tar" || return 1
   # The private checkout ignores bytecode, so the fixture must too or the
   # tick's own imports show up as dirt.
   printf '__pycache__/\n' >"$root/$BOARD_DIR/.gitignore"
