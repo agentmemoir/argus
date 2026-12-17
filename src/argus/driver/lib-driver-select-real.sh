@@ -74,7 +74,7 @@ _drive_real_selection() {
   # The one warning that does not is no-upstream: a new issue branch that has
   # never been pushed has no remote state to be stale against.
   if [ "$(sync_warning_verdict "$RUN_DIR/coordination-sync.json")" = stop ]; then
-    log "coordination checkout sync reported a warning; keeping the claim, the next tick retries (see $RUN_DIR/coordination-sync.json)"
+    log "coordination checkout sync failed; keeping the claim, the next tick retries (see $RUN_DIR/coordination-sync.json)"
     { _DRIVE_RC=1; return 0; }
   fi
   return 0
