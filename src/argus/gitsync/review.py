@@ -12,6 +12,7 @@ from argus.gitsync.receipts import (
     _phase_run_entries,
     head_tree_on_integration,
     phase_receipt,
+    pull_request_in_checkout,
     pull_request_ref,
 )
 
@@ -80,9 +81,19 @@ def phase_work_on_integration(
     if not ref.get("number"):
         ref = pull_request_ref(receipt.get("pull_request")) or {}
     github = {"state": "not-asked", "detail": "no pull request reference"}
-    if ref.get("number"):
+    if ref.get("number") and not pull_request_in_checkout(root, ref):
+        github = {
+            "state": "unknown",
+            "detail": "the pull request is in another repository",
+        }
+    elif ref.get("number"):
         state, detail = gh_pull_request_state(
-            ref["number"], ref.get("owner"), ref.get("repo"), ref.get("host")
+            ref["number"],
+            ref.get("owner"),
+            ref.get("repo"),
+            ref.get("host"),
+            head_branch=str(receipt.get("branch") or ""),
+            head_sha=str(head or ""),
         )
         github = {"state": state, "detail": detail}
         if state == "merged":

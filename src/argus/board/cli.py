@@ -265,6 +265,11 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 result,
             )
+            if args.issues:
+                # Local import: claims imports the reservations module, which imports this CLI.
+                from argus.issues.claims import rebind_claim
+
+                rebind_claim(conventions.setting("repo-root"), store, result)
         elif args.command == "register-running":
             result = store.register_running(
                 args.phase, args.machine_id, run_id=args.run_id, confirm=args.confirm

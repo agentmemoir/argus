@@ -17,7 +17,7 @@ from argus.conventions import (
     setting,
 )
 from argus.conventions import phases_folder as configured_phases_folder
-from argus.gitsync.git import git
+from argus.gitsync.git import default_remote, git
 from argus.gitsync.paths import phases_folder
 
 # Both push outcomes leave the branch at the result's ``after``: a push that
@@ -162,6 +162,52 @@ def pull_request_ref(url: object) -> dict[str, Any] | None:
         "repo": match.group("repo"),
         "number": int(match.group("number")),
     }
+
+
+# An https, ssh or scp-style remote URL: [scheme://][user@]host[/:]owner/repo[.git].
+_REMOTE_URL_RE = re.compile(
+    r"^(?:[a-z+]+://)?(?:[^@/]+@)?(?P<host>[^/:]+)[/:](?P<owner>[^/:]+)/"
+    r"(?P<repo>[^/]+?)(?:\.git)?/?$"
+)
+
+
+def _configured_urls(root: str | Path, remote: str) -> list[str]:
+    """The URLs a remote is configured with, as written, before any insteadOf rewrite."""
+    urls: list[str] = []
+    for key in ("url", "pushurl"):
+        rc, out, _ = git(root, "config", "--get-all", f"remote.{remote}.{key}")
+        if rc == 0:
+            urls.extend(line.strip() for line in out.splitlines() if line.strip())
+    return urls
+
+
+def pull_request_in_checkout(root: str | Path, ref: dict[str, Any]) -> bool:
+    """Whether a parsed pull request reference names the checkout's own repository.
+
+    The checkout's default remote is the repository the pipeline publishes to. A
+    pull request in any other repository cannot prove this phase merged, and a
+    remote that does not parse proves nothing either.
+    """
+    remote = default_remote(root)
+    if not remote:
+        return False
+    want = (
+        str(ref.get("host", "")).lower(),
+        str(ref.get("owner", "")).lower(),
+        str(ref.get("repo", "")).lower(),
+    )
+    for url in _configured_urls(root, remote):
+        match = _REMOTE_URL_RE.match(url)
+        if match is None:
+            continue
+        got = (
+            match.group("host").lower(),
+            match.group("owner").lower(),
+            match.group("repo").lower(),
+        )
+        if got == want:
+            return True
+    return False
 
 
 def _head_carried_locally(
