@@ -65,15 +65,14 @@ def _commit_and_push_run_state(
     error, committed = _stage_and_commit(repo, message, scoped)
     if error is not None:
         return degraded(info, error + "; the next tick retries")
-    if not committed:
+    if not committed and not _ahead_of_upstream(repo):
         return dict(info, ok=True, action="clean", hint=message)
     for attempt in (1, 2):
         rc, _, _ = git(repo, "push", remote, branch)
         if rc == 0:
             after = git(repo, "rev-parse", "HEAD")[1]
-            return dict(
-                info, ok=True, action="committed-and-pushed", after=after, hint=message
-            )
+            action = "committed-and-pushed" if committed else "pushed"
+            return dict(info, ok=True, action=action, after=after, hint=message)
         if attempt == 1:
             # The engine may have rewritten its own run artifact between the
             # commit and the push, which leaves the index staged; a real merge
@@ -92,6 +91,16 @@ def _commit_and_push_run_state(
         info,
         f"push of run state failed (git exit {rc}); the next tick retries",
     )
+
+
+def _ahead_of_upstream(repo: str | Path) -> bool:
+    """True when HEAD holds commits the upstream lacks, or cannot be compared.
+
+    A commit made by an earlier clean whose push failed is still local, so the
+    next clean must push it even when it has nothing new to commit.
+    """
+    rc, out, _ = git(repo, "rev-list", "--count", "@{u}..HEAD")
+    return rc != 0 or out.strip() != "0"
 
 
 def _scoped_pathspecs(pathspec: str) -> list[str]:

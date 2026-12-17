@@ -27,6 +27,7 @@ from argus.gitsync.issue_paths import (
     load_issue_reservation,
 )
 from argus.gitsync.issue_runstate import commit_issue_state
+from argus.gitsync.merge import conflicts_left
 from argus.gitsync.runstate_artifacts import ENGINE_WRITTEN_RUN_ARTIFACTS
 from argus.gitsync.sync import mode_resync, sync_all
 from argus.issues.claims import snapshot
@@ -92,6 +93,8 @@ def publish_issue(
         results.append(synced)
         if not synced["ok"]:
             return dict(info, ok=False, state="RETRY", summary=synced["summary"])
+        if held := conflicts_left([root, private]):
+            return _merge_held(info, held)
         clean = commit_issue_state(root, number, before_push=fence)
         results.append(clean)
         if not clean["ok"]:
@@ -130,6 +133,8 @@ def publish_issue(
         results.append(synced)
         if not synced["ok"]:
             return dict(info, ok=False, state="RETRY", summary=synced["summary"])
+        if held := conflicts_left([root, private]):
+            return _merge_held(info, held)
         for checkout in (root, private):
             fence()
             pushed = _push_one(checkout)
@@ -153,3 +158,14 @@ def publish_issue(
         return dict(info, ok=False, state="FENCED", error=str(exc))
     except CoordinationError as exc:
         return dict(info, ok=False, state="COORDINATION_UNAVAILABLE", error=str(exc))
+
+
+def _merge_held(info: dict[str, Any], held: list[dict[str, Any]]) -> dict[str, Any]:
+    """A checkout still mid-merge is not written or pushed; the next tick retries."""
+    return dict(
+        info,
+        ok=False,
+        state="RETRY",
+        conflicted=held,
+        hint="a merge is in progress; nothing pushed, the next tick retries",
+    )

@@ -134,8 +134,12 @@ def mark_phase_published(
     # private checkout. Commit it; a failed commit or push is external and must
     # not stop the run, so it is reported instead.
     committed = _commit_phase_receipt(root, phase)
-    if not committed.get("ok"):
-        info["receipt_commit"] = committed.get("blockers") or committed.get("summary")
+    if not committed.get("ok") or "warning" in committed:
+        info["receipt_commit"] = (
+            committed.get("blockers")
+            or committed.get("warning")
+            or committed.get("summary")
+        )
     return dict(
         info,
         ok=True,

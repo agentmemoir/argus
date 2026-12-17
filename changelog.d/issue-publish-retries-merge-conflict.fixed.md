@@ -1,0 +1,1 @@
+Issue publication names a merge left in progress by a conflicting remote issue branch and retries, instead of reporting only the rejected push. ([#420](https://github.com/agentmemoir/argus/issues/420))
