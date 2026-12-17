@@ -37,6 +37,8 @@ _drive_launch() {
   if [ "${work_kind:-phase}" = issue ]; then
     printf -v quoted '%q' "$ARGUS_CONFIG_FILE"
     envs="$envs ARGUS_CONFIG_FILE=$quoted"
+    printf -v quoted '%q' "$CMD_GIT"
+    envs="$envs ARGUS_GIT=$quoted"
     printf -v quoted '%q' "$ISSUES_REPO"
     envs="$envs ARGUS_ISSUES_REPO=$quoted ARGUS_WORK_KIND=issue"
   fi

@@ -1,0 +1,1 @@
+The commit that preserves a phase's work before a tidy stages and commits only the checkout's own paths, so a board path that was already staged is not committed to the phase branch. ([#408](https://github.com/agentmemoir/argus/issues/408))

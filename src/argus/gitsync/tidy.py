@@ -155,6 +155,13 @@ def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str
         # that phase. A commit that cannot land is the narrow stop: the switch
         # would lose it.
         rc, out, err = git(repo, "add", "-A", "--", *own)
+        excluded = [
+            p.removeprefix(":(exclude)") for p in own if p.startswith(":(exclude)")
+        ]
+        if rc == 0 and excluded:
+            # A board path staged before this point would stay in the index and ride
+            # along on the switch. Unstaging leaves the files on disk.
+            rc, out, err = git(repo, "reset", "-q", "--", *excluded)
         if rc == 0:
             rc, out, err = git(
                 repo,
@@ -162,6 +169,8 @@ def return_to_integration(repo: str | Path, base: str | None = None) -> dict[str
                 "-q",
                 "-m",
                 "pipeline: preserve work before returning to the integration branch",
+                "--",
+                *own,
             )
         if rc != 0:
             return blocked(

@@ -1,0 +1,1 @@
+Base sync, the open-pull-request checks, group publication, the repair rounds and the no-change check use the checkout's default remote instead of origin, so a checkout cloned with another remote name works. ([#407](https://github.com/agentmemoir/argus/issues/407))

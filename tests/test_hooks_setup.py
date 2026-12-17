@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from argus import hooks_setup
+from argus import conventions, hooks_setup
 
 CHECK_SCRIPT = """\
 import pathlib, sys
@@ -27,6 +27,11 @@ hooks = pathlib.Path(".git/hooks")
 hooks.mkdir(parents=True, exist_ok=True)
 (hooks / "pre-commit").write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
 """
+
+
+@pytest.fixture(autouse=True)
+def git_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(conventions, "_settings", {"commands.git": "git"})
 
 
 @pytest.fixture
@@ -138,3 +143,25 @@ def test_a_hook_that_still_refuses_after_install_is_named(
     )
     assert status == 1
     assert "still refuses" in line
+
+
+def test_a_configured_git_that_cannot_run_is_a_named_refusal(
+    checkout: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given a refusing hook and a commands.git that does not exist, when the hook
+    # install is asked for, then Argus refuses by name and does not crash or install.
+    monkeypatch.setattr(
+        conventions,
+        "_settings",
+        {"commands.git": str(checkout["run_dir"] / "no-git")},
+    )
+    status, line = hooks_setup.ensure_hooks(
+        checkout["run_dir"],
+        checkout["repo"],
+        checkout["pipeline"],
+        _install_argv(checkout["installer"]),
+    )
+    assert status == 1, line
+    assert line.startswith("Needs You."), line
+    assert "commands.git" in line, line
+    assert not (checkout["repo"] / ".git" / "hooks" / "pre-commit").exists()

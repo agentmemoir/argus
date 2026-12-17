@@ -44,9 +44,13 @@ def integration_branch(repo: str | Path, default: str = INTEGRATION_BRANCH) -> s
         rc, _, _ = git(repo, "rev-parse", "--verify", default)
         if rc == 0:
             return default
-        rc, out, _ = git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-        if rc == 0 and out:
-            return out.rsplit("/", 1)[-1]
+        remote = default_remote(repo)
+        if remote is not None:
+            rc, out, _ = git(
+                repo, "symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD"
+            )
+            if rc == 0 and out:
+                return out.rsplit("/", 1)[-1]
     return default
 
 
@@ -171,6 +175,21 @@ def resolve_upstream(
     if not remote or not remote_branch:
         return branch, None, None, f"unreadable upstream {up!r}"
     return branch, remote, remote_branch, None
+
+
+def default_remote(repo: str | Path) -> str | None:
+    """The remote a checkout fetches from by default, or None when it cannot tell.
+
+    The checked-out branch's upstream remote comes first, then origin, then the
+    only remote. Several remotes with none of those give no answer.
+    """
+    _, remote, _, _ = resolve_upstream(repo)
+    if remote:
+        return remote
+    names = git(repo, "remote")[1].split()
+    if "origin" in names:
+        return "origin"
+    return names[0] if len(names) == 1 else None
 
 
 def remote_urls(repo: str | Path, remote: str, *, push: bool = False) -> list[str]:

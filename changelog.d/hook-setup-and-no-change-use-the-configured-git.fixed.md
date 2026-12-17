@@ -1,0 +1,1 @@
+The hook setup, the no-change check and the example post-step hook run the configured git command instead of git on PATH, and a git that cannot run is a named refusal. ([#406](https://github.com/agentmemoir/argus/issues/406))
