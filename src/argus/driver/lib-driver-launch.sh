@@ -4,23 +4,31 @@
 #
 # Build the launch environment and open the phase window.
 #
+# One NAME=value pair for the launch string. tmux runs that string with sh -c,
+# so each value is quoted for the shell instead of wrapped in single quotes.
+_drive_env_pair() {   # <name> <value>
+  local quoted
+  printf -v quoted '%q' "$2"
+  printf ' %s=%s' "$1" "$quoted"
+}
+
 _drive_launch() {
   local envs=""
   # The stage-title hook (pre_step) needs the session and the phase number; glide
   # passes neither, so both travel through the launch environment. The child
   # driver loads the same configuration file, named on its own command line.
-  envs="$envs CLIO_TMUX_SESSION='$SESSION' CLIO_PHASE_NUMBER='$number'"
-  [ -z "${DISABLE_NOTIFY:-}" ] || envs="$envs DISABLE_NOTIFY='$DISABLE_NOTIFY'"
-  [ -z "${DRIVER_STUB_RC:-}" ] || envs="$envs DRIVER_STUB_RC='$DRIVER_STUB_RC'"
-  [ -z "${DRIVER_STUB_SLEEP:-}" ] || envs="$envs DRIVER_STUB_SLEEP='$DRIVER_STUB_SLEEP'"
-  [ -z "${DRIVER_STUB_WAIT_FILE:-}" ] || envs="$envs DRIVER_STUB_WAIT_FILE='$DRIVER_STUB_WAIT_FILE'"
-  [ -z "${DRIVER_STUB_READY_FILE:-}" ] || envs="$envs DRIVER_STUB_READY_FILE='$DRIVER_STUB_READY_FILE'"
+  envs="$envs$(_drive_env_pair CLIO_TMUX_SESSION "$SESSION")$(_drive_env_pair CLIO_PHASE_NUMBER "$number")"
+  [ -z "${DISABLE_NOTIFY:-}" ] || envs="$envs$(_drive_env_pair DISABLE_NOTIFY "$DISABLE_NOTIFY")"
+  [ -z "${DRIVER_STUB_RC:-}" ] || envs="$envs$(_drive_env_pair DRIVER_STUB_RC "$DRIVER_STUB_RC")"
+  [ -z "${DRIVER_STUB_SLEEP:-}" ] || envs="$envs$(_drive_env_pair DRIVER_STUB_SLEEP "$DRIVER_STUB_SLEEP")"
+  [ -z "${DRIVER_STUB_WAIT_FILE:-}" ] || envs="$envs$(_drive_env_pair DRIVER_STUB_WAIT_FILE "$DRIVER_STUB_WAIT_FILE")"
+  [ -z "${DRIVER_STUB_READY_FILE:-}" ] || envs="$envs$(_drive_env_pair DRIVER_STUB_READY_FILE "$DRIVER_STUB_READY_FILE")"
   # The child retries a failed job; it reads the count from its own environment,
   # and a pane takes the tmux server's environment rather than this shell's, so
   # the value travels with the launch like the stub hooks do.
-  [ -z "${ARGUS_JOB_RETRIES:-}" ] || envs="$envs ARGUS_JOB_RETRIES='$ARGUS_JOB_RETRIES'"
-  [ -z "$reservation_id" ] || envs="$envs CLIO_RESERVATION_ID='$reservation_id'"
-  [ -z "$reservation_generation" ] || envs="$envs CLIO_RESERVATION_GENERATION='$reservation_generation'"
+  [ -z "${ARGUS_JOB_RETRIES:-}" ] || envs="$envs$(_drive_env_pair ARGUS_JOB_RETRIES "$ARGUS_JOB_RETRIES")"
+  [ -z "$reservation_id" ] || envs="$envs$(_drive_env_pair CLIO_RESERVATION_ID "$reservation_id")"
+  [ -z "$reservation_generation" ] || envs="$envs$(_drive_env_pair CLIO_RESERVATION_GENERATION "$reservation_generation")"
   # A resume tells the child not to archive the run it is continuing; the child
   # re-checks the resume gate itself, because the state can move between here and
   # the launch.

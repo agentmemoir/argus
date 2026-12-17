@@ -328,7 +328,6 @@ def main(argv: list[str] | None = None) -> int:
             {
                 "state": "WAIT_FOR_CLAIM",
                 "issue" if args.issues else "phase": exc.phase,
-                "owner": exc.record.get("machine_id"),
                 "status": exc.record.get("status"),
                 "error": str(exc),
             }

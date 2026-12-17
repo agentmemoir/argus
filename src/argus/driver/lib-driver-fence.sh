@@ -94,7 +94,7 @@ resume_fence_reserve_cmd() {   # <phase>
 }
 
 resume_fence_reserve() {   # <phase>
-  local phase="$1" out="" rc=0
+  local phase="$1" out="" rc=0 state=""
   case "${DRIVER_STUB_BOARD_FENCE:-}" in
     reserve)
       RESUME_RESERVATION_ID="rsv-resume-stub"
@@ -105,14 +105,18 @@ resume_fence_reserve() {   # <phase>
       return 1 ;;
   esac
   out="$(resume_fence_reserve_cmd "$phase" 2>"$RUN_DIR/fence-reserve-$phase.err")" || rc=$?
+  # The reply is not echoed: it can name the machine that holds the phase, and
+  # refusals reach the log, the halt record and the notification.
   if [ "$rc" -ne 0 ]; then
-    RESUME_REFUSAL="the board would not grant a fence for phase $phase: $(printf '%s' "$out" | tr '\n' ' ')"
+    state="$(printf '%s' "$out" | resume_reservation_field state)"
+    RESUME_REFUSAL="the board would not grant a fence for phase $phase (state ${state:-none})"
     return 1
   fi
   RESUME_RESERVATION_ID="$(printf '%s' "$out" | resume_reservation_field reservation_id)"
   RESUME_RESERVATION_GENERATION="$(printf '%s' "$out" | resume_reservation_field generation)"
   if [ -z "$RESUME_RESERVATION_ID" ] || [ -z "$RESUME_RESERVATION_GENERATION" ]; then
-    RESUME_REFUSAL="the board returned no fence for phase $phase: $(printf '%s' "$out" | tr '\n' ' ')"
+    state="$(printf '%s' "$out" | resume_reservation_field state)"
+    RESUME_REFUSAL="the board returned no fence for phase $phase (state ${state:-none})"
     return 1
   fi
   return 0
