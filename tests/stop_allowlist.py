@@ -341,4 +341,6 @@ STOP_ALLOWLIST = r"""
     gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#7
     gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#8
     gitsync/branch.py	blocked_call	fn:ensure_phase_branch|return blocked(#9
+    gitsync/branch.py	blocked_call	fn:_ensure_upstream|return blocked(#1
+    gitsync/branch.py	blocked_call	fn:_ensure_upstream|return blocked(#2
 """

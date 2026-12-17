@@ -18,6 +18,37 @@ from argus.gitsync.git import (
 )
 
 
+def _ensure_upstream(
+    repo: Path, branch: str, base: str, info: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Push a phase branch that has no upstream, so a later tick publishes it.
+
+    A first push that fails leaves the branch local. Launching on it would put
+    the phase's work where no review reads it, so the push is retried before the
+    phase launches, and a failure stays blocked. Returns None once the branch
+    has an upstream.
+    """
+    _, _, _, why = resolve_upstream(repo)
+    if why is None:
+        return None
+    rc, remote, _ = git(repo, "config", "--get", f"branch.{base}.remote")
+    remote = remote.strip()
+    if rc != 0 or not remote:
+        return blocked(
+            info,
+            f"branch {branch!r} has no upstream and {base!r} names no remote; "
+            "the next tick retries",
+        )
+    rc, out, err = git(repo, "push", "-q", "-u", remote, branch)
+    if rc != 0:
+        return blocked(
+            info,
+            f"could not publish {branch!r} to {remote}: {err or out}; "
+            "the next tick retries the push",
+        )
+    return None
+
+
 def ensure_phase_branch(
     repo: str | Path,
     branch: str,
@@ -96,6 +127,9 @@ def ensure_phase_branch(
         )
     here = current_branch(repo)
     if here == branch:
+        unpublished = _ensure_upstream(repo, branch, base, info)
+        if unpublished is not None:
+            return unpublished
         return dict(
             info,
             ok=True,
@@ -153,6 +187,9 @@ def ensure_phase_branch(
                 info,
                 f"could not check out {branch!r}: {err or out}; the next tick retries",
             )
+        unpublished = _ensure_upstream(repo, branch, base, info)
+        if unpublished is not None:
+            return unpublished
         return dict(
             info,
             ok=True,
