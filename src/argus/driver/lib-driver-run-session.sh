@@ -363,5 +363,5 @@ heartbeat() {
   local url="${HEARTBEAT_URL:-}"
   [ -n "$url" ] || return 0
   curl -fsS -m 10 --retry 3 "$url" >/dev/null 2>&1 \
-    || log "heartbeat ping failed ($url)"
+    || log "heartbeat ping failed (the configured URL is not logged)"
 }

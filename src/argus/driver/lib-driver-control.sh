@@ -139,6 +139,17 @@ release() {
     driver_lock_drop
     return 1
   fi
+  # A process recorded in PIDFILE can outlive its window: kill-window does not
+  # signal the pane, and its checkout may still be edited. It is refused the same
+  # way, without halting the line (see the contract above).
+  local live_pid=""
+  live_pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+  if [ -n "$live_pid" ] && kill -0 "$live_pid" 2>/dev/null; then
+    log "release: phase process $live_pid is still running with no window${number:+ for ${work_kind:-phase} $number}; no checkpoint, no release"
+    rm -f "$RELEASE"
+    driver_lock_drop
+    return 1
+  fi
   # Partial work first, so the next owner resumes instead of starting over. A
   # failure is logged, never a halt. gitsync_clean lands the private run state;
   # the checkpoint lands the public checkout's unfinished work on the branch the
@@ -184,7 +195,12 @@ release() {
       rm -f "$CLAIM"
     else
       rc=$?
-      log "release: could not return the group for ${work_kind:-phase} $number (rc=$rc; see $RUN_DIR/release${number:+-$number}.json)"
+      log "release: could not return the group for ${work_kind:-phase} $number (rc=$rc; the claim is kept so --release can run again; see $RUN_DIR/release${number:+-$number}.json)"
+      # The claim and the run state stay for the retry. Only the window marker
+      # goes, because the window has already closed.
+      rm -f "$RELEASE"
+      driver_lock_drop
+      return "$rc"
     fi
   else
     log "release: no board token was recorded; the run was stopped without a board write"

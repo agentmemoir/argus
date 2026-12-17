@@ -39,6 +39,7 @@ STOP_ALLOWLIST = r"""
     driver/lib-driver-config.sh	return_nonzero	fn:work_preflight|return 1#4
     driver/lib-driver-config.sh	return_nonzero	fn:work_preflight|return 1#5
     driver/lib-driver-config.sh	return_nonzero	fn:work_preflight|return 1#6
+    driver/lib-driver-config.sh	return_nonzero	fn:work_preflight|return 1#7
     driver/lib-driver-config.sh	exit_nonzero	fn:argus_init|*) printf 'argus: unknown driver %s; known drivers: phase, issues\n' "$DRIVER" >&2; exit 2 ;;#1
     driver/lib-driver-config.sh	exit_nonzero	fn:argus_init|exit 3#1
     driver/lib-driver-drive.sh	return_nonzero	fn:driver_lock_take|flock -n 9 || { log "another driver instance holds the lock; skip"; return 1; }#1
@@ -313,6 +314,7 @@ STOP_ALLOWLIST = r"""
     driver/phase-driver.sh	exit_nonzero	fn:<top>|driver_checkout_take || { driver_checkout_refusal >&2; exit 1; }#1
     driver/lib-driver-control.sh	return_nonzero	fn:release|return 1#6
     driver/lib-driver-control.sh	return_nonzero	fn:release|return 1#7
+    driver/lib-driver-control.sh	return_nonzero	fn:release|return 1#8
     driver/lib-driver-launchfault.sh	halt_marker	fn:issue_stop_save|printf 'stop-save: issue %s state=%s at %s\n' "$1" "$STOP_SAVE_STATE" "$(ts)" >"$HALT"#1
     driver/lib-driver-launchfault.sh	return_nonzero	fn:issue_stop_save|return 1#1
     gitsync/issue_modes.py	blocked_call	fn:_push_issue_branch|return blocked({"repo": str(root)}, f"no remote to push {branch!r} to")#1

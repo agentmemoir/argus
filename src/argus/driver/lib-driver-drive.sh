@@ -266,7 +266,12 @@ _drive() {
   [ -z "$_DRIVE_RC" ] || return "$_DRIVE_RC"
 
   _drive_launch || return $?
-  [ -z "$_DRIVE_RC" ] || return "$_DRIVE_RC"
+  if [ -n "$_DRIVE_RC" ]; then
+    # The claim was taken above and no window opened: give it back now, so the
+    # next tick does not wait on this machine's own claim.
+    release_refused_claim "$number" "$reservation_id" "$reservation_generation" unlaunched
+    return "$_DRIVE_RC"
+  fi
   return 0
 }
 

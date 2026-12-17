@@ -30,6 +30,9 @@ class _FakeStore:
     def read(self) -> tuple[dict[str, Any], str]:
         return self.state, "fake"
 
+    def expire_stale(self) -> list[dict[str, Any]]:
+        return []
+
     def reserve(self, phase: int, machine_id: str, **kwargs: Any) -> dict[str, Any]:  # noqa: ARG002 - the fake mirrors the real store's signature
         record: dict[str, Any] = {
             "phase": f"{int(phase):06d}",
@@ -85,6 +88,9 @@ class _FakeGateStore:
 
     def read(self) -> tuple[dict[str, Any], str]:
         return self.state, "fake"
+
+    def expire_stale(self) -> list[dict[str, Any]]:
+        return []
 
     def reserve(self, phase: int, machine_id: str, **kwargs: Any) -> dict[str, Any]:  # noqa: ARG002 - the fake mirrors the real store's signature
         record: dict[str, Any] = {
