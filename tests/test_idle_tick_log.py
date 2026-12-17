@@ -44,7 +44,7 @@ def fake_sync(tmp_path: Path) -> None:
     """A checkout sync that succeeds, so the tick reaches the end of the selection."""
     main = tmp_path / "argus" / "gitsync" / "main.py"
     main.parent.mkdir(parents=True)
-    main.write_text("import sys\nsys.exit(0)\n")
+    main.write_text('import sys\nprint(\'{"ok": true, "repos": []}\')\nsys.exit(0)\n')
 
 
 def log_lines(tmp_path: Path) -> list[str]:

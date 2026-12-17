@@ -22,6 +22,32 @@ for entry in json.load(sys.stdin).get("notices", []) or []:
 ' 2>/dev/null)
 }
 
+# Prints "stop" or "launch" for a start-sync result. An unreadable result is a
+# state the tick cannot check, so it stops.
+sync_warning_verdict() {
+  "$PYTHON" -c '
+import json, sys
+
+def verdict(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return "stop"
+    rows = data.get("repos") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        rows = [data]
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("warning"):
+            continue
+        if row.get("action") != "no-upstream":
+            return "stop"
+    return "launch"
+
+print(verdict(sys.argv[1]))
+' "$1" 2>/dev/null
+}
+
 _drive_real_selection() {
   selection="$(coordination_select)" || selection_rc=$?
   # The JSON state decides the result; exit 1 also means an empty queue.
@@ -44,8 +70,12 @@ _drive_real_selection() {
     log "coordination checkout sync failed; keeping the claim, the next tick retries (see $RUN_DIR/coordination-sync.json)"
     { _DRIVE_RC=1; return 0; }
   fi
-  if grep -q '"warning"' "$RUN_DIR/coordination-sync.json" 2>/dev/null; then
+  # A warning that may leave the checkout stale or diverged stops the launch.
+  # The one warning that does not is no-upstream: a new issue branch that has
+  # never been pushed has no remote state to be stale against.
+  if [ "$(sync_warning_verdict "$RUN_DIR/coordination-sync.json")" = stop ]; then
     log "coordination checkout sync failed; keeping the claim, the next tick retries (see $RUN_DIR/coordination-sync.json)"
+    { _DRIVE_RC=1; return 0; }
   fi
   return 0
 }
