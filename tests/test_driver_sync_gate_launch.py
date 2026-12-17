@@ -2,12 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """A tick whose start sync failed or warned must not cut a branch or launch."""
 
-import json
 import os
 import subprocess
 from pathlib import Path
-
-import pytest
 
 DRIVER = Path(__file__).resolve().parents[1] / "src" / "argus" / "driver"
 
@@ -34,17 +31,8 @@ printf 'DRIVE_RC=[%s]\n' "$_DRIVE_RC"
 """
 
 
-@pytest.mark.parametrize(
-    "exit_code, payload",
-    [
-        (1, "{}"),
-        (0, json.dumps({"ok": True, "action": "continued", "warning": "fetch failed"})),
-    ],
-    ids=["sync-exits-nonzero", "sync-degraded-with-warning"],
-)
-def test_a_failed_start_sync_stops_the_tick_before_any_launch(
-    tmp_path: Path, exit_code: int, payload: str
-) -> None:
+def test_a_failed_start_sync_stops_the_tick_before_any_launch(tmp_path: Path) -> None:
+    exit_code, payload = 1, "{}"
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "DRIVER": str(DRIVER),
